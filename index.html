@@ -1,0 +1,94 @@
+<!-- ============================================================
+  CoachBoard v0.5 · МНОГОФАЙЛОВАЯ СБОРКА · файл 1 из 7: index.html
+  ------------------------------------------------------------
+  Создайте папку CoachBoard и положите в неё РОВНО эти файлы:
+
+  CoachBoard/
+  ├── index.html   ← этот файл (оболочка, ничего править не нужно)
+  ├── style.css    ← все стили            (пришлю следующим)
+  ├── core.js      ← утилиты, иконки, инвентарь, геометрия, данные
+  ├── forms.js     ← бланк ТЗ + бланк микроцикла
+  ├── views.js     ← экраны, роутер, модальные окна
+  ├── io.js        ← печать A4 + импорт/экспорт JSON
+  ├── editor.js    ← редактор схем (холст, инструменты, инвентарь)
+  └── events.js    ← обработчики событий + запуск приложения
+
+  ВАЖНО:
+  • Порядок <script> ниже менять нельзя — каждый следующий файл
+    использует функции предыдущих.
+  • НЕ добавляйте type="module" — иначе двойной клик по index.html
+    перестанет работать (браузер блокирует модули по file://).
+  • Все файлы должны лежать в ОДНОЙ папке, рядом.
+  • Запуск: двойной клик по index.html. Интернет не нужен.
+  • Правка одного экрана = замена одного маленького файла.
+============================================================ -->
+<!DOCTYPE html>
+<html lang="ru" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>CoachBoard · бланк тренировочного занятия</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header><div class="hi">
+  <a class="lg" href="#docs"><b id="logoIco"></b><span>Coach<em>Board</em></span></a>
+  <nav id="nav"></nav>
+  <div class="ha">
+    <button class="ib" data-a="theme" id="themeBtn" title="Тема"></button>
+    <button class="btn p" data-a="newdoc" id="newBtn"></button>
+  </div>
+</div></header>
+
+<main id="app"></main>
+<footer><span id="footIco"></span><span id="footStat"></span></footer>
+
+<!-- ================= РЕДАКТОР СХЕМ ================= -->
+<div id="ed">
+  <div class="et">
+    <span id="edIco"></span>
+    <div class="ti">Схема · <em id="edTitle"></em></div>
+    <button class="btn sm" id="pitchBtn" data-a="e-pitch"></button>
+    <button class="btn sm" data-a="e-flip" id="flipBtn"></button>
+    <button class="ib" id="undoBtn" data-a="e-undo"></button>
+    <button class="ib" id="redoBtn" data-a="e-redo"></button>
+    <button class="ib dg" data-a="e-clear" id="clearBtn"></button>
+    <button class="btn sm gh" data-a="e-cancel" id="cancelBtn"></button>
+    <button class="btn sm p" data-a="e-ok" id="okBtn"></button>
+  </div>
+
+  <div class="em">
+    <div class="tools" id="tools"></div>
+    <div id="stage"><canvas id="cv"></canvas></div>
+  </div>
+
+  <div class="ctls">
+    <div class="ctl"><span class="gl">Цвет</span><span id="swatches" style="display:flex;gap:5px"></span><input type="color" class="cp" id="col" value="#1f4fd8"></div>
+    <div class="ctl" id="gShirt"><span class="gl">Футболка</span><span id="swatches2" style="display:flex;gap:5px"></span><input type="color" class="cp" id="shirt" value="#1f4fd8"></div>
+    <div class="ctl" id="gSize"><span class="gl">Размер</span><input type="range" class="rw" id="size" min="0.3" max="4" step="0.05" value="1"><span class="vl" id="sizeV">1.00×</span></div>
+    <div class="ctl" id="gRot"><span class="gl">Поворот</span><input type="range" class="rw" id="rot" min="0" max="360" step="1" value="0"><span class="vl" id="rotV">0°</span><button class="ib" data-a="e-rl" id="rlBtn"></button><button class="ib" data-a="e-rr" id="rrBtn"></button></div>
+    <div class="ctl" id="gNum"><span class="gl">Номер</span><input id="num" maxlength="2" placeholder="7"></div>
+    <div class="ctl"><span class="gl">Линия</span><input type="range" class="rw" id="width" min="1" max="14" step="0.5" value="3"><span class="vl" id="widthV">3</span></div>
+    <div class="ctl"><button class="chip" id="snapBtn" data-a="e-snap">шаг 15°</button></div>
+    <div class="hint" id="hint"></div>
+    <button class="ib dg" id="delBtn" data-a="e-del"></button>
+    <span class="cnt" id="count"></span>
+  </div>
+</div>
+
+<div id="modal"></div>
+<div id="toasts"></div>
+<input type="file" id="file" accept=".json,application/json" style="display:none">
+
+<!-- ПОРЯДОК ПОДКЛЮЧЕНИЯ МЕНЯТЬ НЕЛЬЗЯ -->
+<script src="core.js"></script>
+<script src="draw.js"></script>
+<script src="data.js"></script>
+<script src="forms.js"></script>
+<script src="views.js"></script>
+<script src="io.js"></script>
+<script src="editor.js"></script>
+<script src="events.js"></script>
+</body>
+</html>
