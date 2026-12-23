@@ -247,5 +247,5 @@ $("#okBtn").innerHTML=ic("check","i s")+"Готово";
 $("#rlBtn").innerHTML=ic("rl","i s");$("#rlBtn").title="−15°";
 $("#rrBtn").innerHTML=ic("rr","i s");$("#rrBtn").title="+15°";
 $("#delBtn").innerHTML=ic("trash");$("#delBtn").title="Удалить (Del)";
-load();theme();render();
+bootLoad().then(function(st){S=st;dailyBackup(S);theme();render();storageBadge()});
 addEventListener("resize",function(){if(E.on)fit()});
