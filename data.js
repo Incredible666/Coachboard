@@ -102,12 +102,8 @@ views:[],set:{theme:"dark"}}}
 /* ---------- ХРАНИЛИЩЕ ---------- */
 var KEY="coachboard.v8",S=null,
 U={q:"",sort:"date",age:"",year:null,month:null,sel:{},cf:null,tc:{},tm:null,pick:null,lib:null,drag:null,view:null,sl:0};
-function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast("Хранилище переполнено","err")}fst()}
-function load(){var r,p;
-try{r=localStorage.getItem(KEY);
-if(r){p=JSON.parse(r);
-if(p&&p.v==8&&Array.isArray(p.docs)){S=p;S.views=S.views||[];S.micro=S.micro||[];S.meso=S.meso||[];S.micro.forEach(mcNorm);return}}}catch(e){}
-S=seed();save()}
+function save(){fst();persistNow(S)}
+function load(){/* устарело: загрузку выполняет bootLoad() из storage.js */}
 function fst(){var e=$("#footStat");if(e&&S)
 e.textContent="· "+S.docs.length+" "+pl(S.docs.length,"занятие","занятия","занятий")+" · "+S.micro.length+" микро · "+S.meso.length+" мезо · "+(JSON.stringify(S).length/1024).toFixed(0)+" КБ"}
 
