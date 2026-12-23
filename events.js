@@ -1,10 +1,11 @@
 /* ============================================================
-   CoachBoard v0.5 · файл 10 (ПОСЛЕДНИЙ): events.js
+   CoachBoard v0.5 · файл 10 (ПОСЛЕДНИЙ): events.js (ИСПРАВЛЕНО)
    Все обработчики событий (клик / ввод / изменение / файл /
    перетаскивание / клавиатура), тема и запуск приложения.
-   Зависит от: core.js, draw.js, data.js, forms.js, views.js,
-               io.js, editor.js
-   После сохранения этого файла проект готов: откройте index.html.
+   Зависит от: core.js, draw.js, data.js, storage.js, forms.js,
+               views.js, io.js, editor.js
+   ВАЖНО: рядом должен лежать storage.js — без него bootLoad()
+   и persistNow() не определены и приложение не запустится.
    ============================================================ */
 "use strict";
 
@@ -12,7 +13,7 @@
 document.addEventListener("click",function(ev){
 var el=ev.target.closest("[data-a]");if(!el)return;
 var a=el.dataset.a,id=el.dataset.id,i=+el.dataset.i,
-    d=doc(),c,m,n,ix,rm,f,v,p,q,e2,j,nn,rv,mo,dy,dc,k,f2,fin;
+d=doc(),c,m,n,ix,rm,f,v,p,q,e2,j,nn,rv,mo,dy,dc,k,f2,fin;
 function cd(){return d?d.cards.filter(function(x){return x.id==id})[0]:null}
 
 if(a=="theme"){S.set.theme=S.set.theme=="light"?"dark":"light";save();theme();if(rt().p=="set")render(1);return}
@@ -110,7 +111,7 @@ if(a=="mcfill"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m)return;k
 m.days.forEach(function(dd){dc=S.docs.filter(function(x){return x.id==dd.docId})[0];if(!dc)return;k++;
 dd.place=dc.place||dd.place;dd.time=dc.time||dd.time;
 dd.tasks=dc.tasks.filter(Boolean).map(function(t,j2){return (j2+1)+". "+t}).join("\n")||dd.tasks;
-dd.pre=dc.pre||dd.pre;dd.md=dc.md||dd.md;dd.magnitude=dc.load||dd.magnitude;dd.nature=dc.regime||dd.nature;
+dd.pre=dc.pre||dc.pre;dd.md=dc.md||dd.md;dd.magnitude=dc.load||dd.magnitude;dd.nature=dc.regime||dd.nature;
 dd.volume=dc.cards.reduce(function(s2,c2){return s2+(parseInt(c2.p.total)||0)},0)+"'"});
 save();render(1);toast(k?"Заполнено из "+k+" конспектов":"Нет привязанных конспектов",k?"ok":"err");return}
 if(a=="mcdaynew"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m||!m.days[i])return;dy=m.days[i];
