@@ -17,6 +17,14 @@ d=doc(),c,m,n,ix,rm,f,v,p,q,e2,j,nn,rv,mo,dy,dc,k,f2,fin;
 function cd(){return d?d.cards.filter(function(x){return x.id==id})[0]:null}
 
 if(a=="theme"){S.set.theme=S.set.theme=="light"?"dark":"light";save();theme();if(rt().p=="set")render(1);return}
+if(typeof CB_CLOUD!=="undefined"){
+if(a=="cbkey"){CB_CLOUD.actSaveKey();return}
+if(a=="cbcreate"){CB_CLOUD.actCreate();return}
+if(a=="cbconnect"){CB_CLOUD.actConnect();return}
+if(a=="cbcdone"){CB_CLOUD.actConnectDone();return}
+if(a=="cbpush"){CB_CLOUD.actPush();return}
+if(a=="cbpull"){CB_CLOUD.actPull();return}
+if(a=="cboff"){CB_CLOUD.actOff();return}}
 if(a=="mbg"){if(ev.target==el)mclose();return}
 if(a=="mclose"){mclose();if(U.lib){U.lib=null;render(1)}return}
 if(a=="cfyes"){f=U.cf;U.cf=null;mclose();if(f)f();return}
@@ -248,5 +256,5 @@ $("#okBtn").innerHTML=ic("check","i s")+"Готово";
 $("#rlBtn").innerHTML=ic("rl","i s");$("#rlBtn").title="−15°";
 $("#rrBtn").innerHTML=ic("rr","i s");$("#rrBtn").title="+15°";
 $("#delBtn").innerHTML=ic("trash");$("#delBtn").title="Удалить (Del)";
-bootLoad().then(function(st){S=st;dailyBackup(S);theme();render();storageBadge()});
+bootLoad().then(function(st){S=st;dailyBackup(S);theme();render();storageBadge();if(typeof CB_CLOUD!=="undefined")CB_CLOUD.init()});
 addEventListener("resize",function(){if(E.on)fit()});
