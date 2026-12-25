@@ -18,9 +18,11 @@
 
 var CB_CLOUD=(function(){
 var BASE="https://api.jsonbin.io/v3/b",HDR={"X-Metadata":"{\"name\":\"coachboard-state\"}"},
-LS_ID="cb.cloud.bin",LS_KEY="cb.cloud.key",_tid=null,_lastSync=0,_pending=null;
+LS_ID="cb.cloud.bin",LS_KEY="cb.cloud.key",_tid=null,_lastSync=0,_blockedBin=null;
 
-function cfg(){return{bin:localStorage.getItem(LS_ID)||"",key:localStorage.getItem(LS_KEY)||""}}
+function cfg(){
+try{return{bin:localStorage.getItem(LS_ID)||"",key:localStorage.getItem(LS_KEY)||""}}
+catch(e){return{bin:"",key:""}}}
 function setCfg(bin,key){try{localStorage.setItem(LS_ID,bin);localStorage.setItem(LS_KEY,key)}catch(e){}syncBadge()}
 function off(){try{localStorage.removeItem(LS_ID);localStorage.removeItem(LS_KEY)}catch(e){}_lastSync=0;syncBadge()}
 function headers(withMeta){var h={"Content-Type":"application/json"};if(cfg().key)h["X-Master-Key"]=cfg().key;if(withMeta)h["X-Bin-Metadata"]=HDR["X-Metadata"];return h}
@@ -33,18 +35,25 @@ function createBin(state){return api(BASE,{method:"POST",headers:headers(1),body
 .then(function(j){var id=j&&j.metadata?j.metadata.id:"";if(!id)throw new Error("нет ответа");setCfg(id,cfg().key);return id})}
 
 function pushBin(state){var c=cfg();if(!c.bin)return Promise.reject(new Error("не подключено"));
+if(_blockedBin===c.bin)return Promise.reject(new Error("проверьте версию облачной копии"));
 return api(BASE+"/"+c.bin+"/latest",{method:"PUT",headers:headers(),body:JSON.stringify({state:state,rev:Date.now()})})}
 
 function pullBin(){var c=cfg();if(!c.bin)return Promise.reject(new Error("не подключено"));
-return api(BASE+"/"+c.bin+"/latest",{method:"GET",headers:headers()}).then(function(j){var d=j&&j.record?j.record:null;if(!d||!d.state)throw new Error("пустое облако");return d})}
+return api(BASE+"/"+c.bin+"/latest",{method:"GET",headers:headers()}).then(function(j){var d=j&&j.record?j.record:null;if(!d || !normState(d.state)){
+  _blockedBin=c.bin;
+  throw new Error("копия повреждена или её версия не поддерживается");
+}
+_blockedBin=null;
+return d})}
 
 /* самая свежая правка в состоянии (docs/micro/meso имеют upd) */
 function latestUpd(st){var m=0;try{
 ["docs","micro","meso"].forEach(function(k){(st[k]||[]).forEach(function(o){if(o&&o.upd>m)m=o.upd})})}catch(e){}return m}
 
 /* --- автосинк: debounce 3 сек после последнего save() --- */
-function queue(){var c=cfg();if(!c.bin)return;clearTimeout(_tid);_tid=setTimeout(function(){
+function queue(){var c=cfg();if(!c.bin)return;
 S.updAll=Date.now();
+clearTimeout(_tid);_tid=setTimeout(function(){
 pushBin(S).then(function(){_lastSync=Date.now();syncBadge()}).catch(function(e){toast("Облако: не удалось сохранить ("+e.message+")","err")})},3000)}
 
 /* --- статус в шапке --- */
@@ -74,14 +83,23 @@ createBin(S).then(function(id){_lastSync=Date.now();syncBadge();render(1);
 modal("<h3>Хранилище создано</h3><p class=\"ms\">ID: <b>"+es(id)+"</b><br>Скопируйте ID и мастер-ключ — они нужны на других устройствах. Храните ключ в секрете!</p><div class=\"ma\"><button class=\"btn p\" data-a=\"mclose\">Понятно</button></div>")})
 .catch(function(e){toast("Не удалось создать: "+e.message,"err")})}
 function actConnect(){modal("<h3>Подключить хранилище</h3><div class=\"f\"><label>ID хранилища</label><input class=\"in\" id=\"cbCId\" placeholder=\"660f...\"></div><div class=\"f\"><label>Мастер-ключ</label><input class=\"in\" id=\"cbCK\" placeholder=\"$2a$10$...\"></div><div class=\"ma\"><button class=\"btn\" data-a=\"mclose\">Отмена</button><button class=\"btn p\" data-a=\"cbcdone\">Подключить</button></div>")}
+async function applyCloud(state,rev){
+  clearTimeout(_tid);
+  state.updAll=rev || Date.now();
+  if(!await applySnapshot(state,false))return;
+  _lastSync=Date.now();
+  syncBadge();
+  toast("Данные загружены из облака");
+}
+
 function actConnectDone(){var id=((document.getElementById("cbCId")||{}).value||"").trim(),k=((document.getElementById("cbCK")||{}).value||"").trim();
 if(!id||!k){toast("Заполните оба поля","err");return}setCfg(id,k);mclose();toast("Подключено, проверяю…","info");
-pullBin().then(function(d){if(normState(d.state)){conf("В облаке есть данные","Облачная копия заменит локальную на этом устройстве.","Загрузить",function(){S=d.state;save();render(1);toast("Данные загружены из облака")})}else toast("Хранилище пусто или повреждено","err")})
+pullBin().then(function(d){conf("В облаке есть данные","Облачная копия заменит локальную на этом устройстве.","Загрузить",function(){return applyCloud(d.state,d.rev)})})
 .catch(function(e){toast("Ошибка: "+e.message+". Проверьте ID и ключ","err")})}
 function actPush(){if(!cfg().bin){toast("Облако не подключено","err");return}
 pushBin(S).then(function(){_lastSync=Date.now();syncBadge();toast("Отправлено в облако")}).catch(function(e){toast("Ошибка: "+e.message,"err")})}
-function actPull(){pullBin().then(function(d){var p=normState(d.state);if(!p){toast("В облаке нет корректных данных","err");return}
-conf("Заменить локальные данные?","Будет загружена облачная копия от "+new Date(d.rev||0).toLocaleString("ru-RU"), "Загрузить", function(){S=p;save();render(1);toast("Данные обновлены из облака")})})
+function actPull(){pullBin().then(function(d){var p=d.state;
+conf("Заменить локальные данные?","Будет загружена облачная копия от "+new Date(d.rev||0).toLocaleString("ru-RU"), "Загрузить", function(){return applyCloud(p,d.rev)})})
 .catch(function(e){toast("Ошибка: "+e.message,"err")})}
 function actOff(){conf("Отключить облако?","Локальные данные останутся, синхронизация прекратится.","Отключить",function(){off();render(1);toast("Облако отключено")})}
 
@@ -89,21 +107,16 @@ function actOff(){conf("Отключить облако?","Локальные д
 function init(){
 syncBadge();
 var c=cfg();if(!c.bin)return;
-pullBin().then(function(d){var p=normState(d.state);
-if(!p){toast("Облако: копия повреждена, работаю локально","err");return}
+pullBin().then(function(d){var p=d.state;
 var local=Math.max(S?(S.updAll||0):0,latestUpd(S)),drev=Math.max(d.rev||0,latestUpd(p));
-if(drev>local){S=p;S.updAll=Date.now();_lastSync=Date.now();persistNow(S);render(1);toast("Загружена облачная копия от "+new Date(drev).toLocaleString("ru-RU"),"info")}
+if(drev>local)return applyCloud(p,drev);
 else{_lastSync=Date.now();syncBadge();if(local>(d.rev||0))pushBin(S).catch(function(){})}
 }).catch(function(e){toast("Облако недоступно ("+e.message+"), работаю офлайн","info")})
 /* периодическая проверка: раз в 60 сек тянем облако (другое устройство могло сохранить) */
-setInterval(function(){pullBin().then(function(d2){var p2=normState(d2.state);if(!p2)return;
-var cur=latestUpd(S),cld=Math.max(d2.rev||0,latestUpd(p2));
+setInterval(function(){pullBin().then(function(d2){var p2=d2.state;
+var cur=Math.max(S.updAll||0,latestUpd(S)),cld=Math.max(d2.rev||0,latestUpd(p2));
 if(cld>cur+5000){conf("Данные обновлены на другом устройстве","Облачная копия новее локальной. Перезагрузить страницу для загрузки?","Перезагрузить",function(){location.reload()})}
 }).catch(function(){})},60000)}
 
-/* хук: любое save() ставит задачу на отправку */
-var _origSave=window.save;
-window.save=function(){if(typeof _origSave==="function")_origSave.apply(this,arguments);queue()};
-
-return{init:init,panel:panel,actSaveKey:actSaveKey,actCreate:actCreate,actConnect:actConnect,
+return{init:init,queue:queue,panel:panel,actSaveKey:actSaveKey,actCreate:actCreate,actConnect:actConnect,
 actConnectDone:actConnectDone,actPush:actPush,actPull:actPull,actOff:actOff,cfg:cfg,badge:syncBadge}})();

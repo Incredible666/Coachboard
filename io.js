@@ -71,34 +71,91 @@ PAR.forEach(function(p){c.p[p[0]]=String((r.p&&r.p[p[0]])||"").slice(0,120)});
 if(r.name)c.name=String(r.name).slice(0,160);
 return c}
 function sDoc(r){if(!r||!Array.isArray(r.cards))return null;
-var d=cl(r);d.id=uid();d.cards=r.cards.map(sCard).filter(Boolean);
+var d=cl(r);d.id=uid();d.cards=r.cards.map(sCard);
 d.roster=(Array.isArray(r.roster)?r.roster:[]).map(function(x){return{pid:String(x.pid||uid()),name:String(x.name||""),gk:!!x.gk,was:!!x.was,not:!!x.not,grp:!!x.grp,reh:!!x.reh,inj:!!x.inj,ill:!!x.ill,ivn:String(x.ivn||""),subj:String(x.subj||""),t1:!!x.t1,t2:!!x.t2}});
 d.tasks=(Array.isArray(r.tasks)?r.tasks:[]).slice(0,4).map(String);while(d.tasks.length<4)d.tasks.push("");
 d.an=Object.assign({struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:"",out:""},r.an||{});
 d.date=/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:td();d.upd=Date.now();
 return d}
 
+/* ---------- ВОССТАНОВЛЕНИЕ ПОЛНОЙ КОПИИ ---------- */
+function fullBackup(){
+  return {format:"cb.full",v:DATA_VERSION,club:S.club,players:S.players,
+    docs:S.docs,micro:S.micro,meso:S.meso,ex:S.ex,views:S.views,set:S.set};
+}
+
+function confirmRestore(snapshot,title){
+  var state=normState(snapshot);
+  if(!state){
+    toast("Копия повреждена или её версия не поддерживается. Данные не изменены.","err");
+    return;
+  }
+  var message="Заменить текущие данные? В копии занятий — "+state.docs.length+
+    ", упражнений — "+state.ex.length+", микроциклов — "+state.micro.length+
+    ", мезоциклов — "+state.meso.length+", игроков — "+state.players.length+".";
+  var missing=missingLinks(state);
+  if(missing)message+=" В копии уже есть ссылки без соответствующих записей ("+missing+"). Проверьте привязки вручную.";
+  if(typeof CB_CLOUD!=="undefined" && CB_CLOUD.cfg().bin)message+=" Изменения будут отправлены в облако.";
+  conf(title,message,"Заменить",async function(){
+    state.updAll=Date.now();
+    if(!await applySnapshot(state,true))return;
+    if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
+    toast("Копия восстановлена");
+  });
+}
+
+async function showBackups(){
+  try{
+    var keys=await listBackups();
+    if(!keys.length){toast("Автокопий пока нет","info");return}
+    modal('<h3>Автокопии на этом устройстве</h3><p class="ms">Снимок при первом запуске за день. Хранятся последние 14 дат.</p>'+
+      '<div class="f"><label for="backupDate">Дата копии</label><select class="in" id="backupDate">'+
+      keys.map(k=>'<option value="'+es(k)+'">'+es(sd(k))+'</option>').join("")+'</select></div>'+
+      '<div class="ma"><button class="btn" data-a="mclose">Отмена</button>'+
+      '<button class="btn p" data-a="restore">Далее</button></div>');
+  }catch(error){toast("Не удалось получить список автокопий","err")}
+}
+
+async function restoreBackup(key){
+  try{
+    var data=await dbGet(ST_BAK,key);
+    confirmRestore(data,"Автокопия от "+sd(key));
+  }catch(error){toast("Не удалось прочитать автокопию","err")}
+}
+
 /* ---------- ИМПОРТ JSON ---------- */
-function imp(f){f.text().then(function(t){var d;
-try{d=JSON.parse(t)}catch(e){toast("Файл не является JSON","err");return}
-if(!d||typeof d!="object"){toast("Некорректный формат","err");return}
-if(d.format=="cb.lib"&&Array.isArray(d.items)){
-var it=d.items.map(sCard).filter(Boolean);
-if(!it.length){toast("В файле нет карточек","err");return}
-S.ex=S.ex.concat(it);save();render(1);toast("Импортировано упражнений: "+it.length);return}
-if(d.format=="cb.docs"&&Array.isArray(d.docs)){
-var ds=d.docs.map(sDoc).filter(Boolean);
-if(!ds.length){toast("В файле нет занятий","err");return}
-S.docs=ds.concat(S.docs);save();render(1);toast("Импортировано занятий: "+ds.length);return}
-if(d.format=="cb.full"){
-var ds2=(d.docs||[]).map(sDoc).filter(Boolean),ex2=(d.ex||[]).map(sCard).filter(Boolean);
-if(!ds2.length&&!ex2.length){toast("Резервная копия пуста","err");return}
-conf("Импорт копии","Заменить текущие данные? "+ds2.length+" занятий, "+ex2.length+" упражнений.","Заменить",function(){
-S={v:8,club:Object.assign({},S.club,d.club||{}),
-players:Array.isArray(d.players)?d.players.map(function(p){return{id:String(p.id||uid()),name:String(p.name||""),gk:!!p.gk,year:String(p.year||"")}}):[],
-docs:ds2,ex:ex2,
-micro:Array.isArray(d.micro)?d.micro.map(mcNorm):[],
-meso:Array.isArray(d.meso)?d.meso:[],
-views:Array.isArray(d.views)?d.views:[],set:S.set};
-save();location.hash="#docs";render();toast("Копия восстановлено")});return}
-toast("Неизвестный формат: "+(d.format||"нет поля format"),"err")})}
+async function imp(f){
+  var data;
+  try{data=JSON.parse(await f.text())}
+  catch(error){toast("Не удалось прочитать JSON","err");return}
+  if(!isRecord(data)){toast("Некорректный формат","err");return}
+
+  if(!supportedVersion(data.v)){toast("Версия файла не поддерживается. Данные не изменены.","err");return}
+  if(data.format==="cb.full"){
+    delete data.format;
+    if(data.v!==DATA_VERSION && data.set===undefined)data.set=cl(S.set);
+    confirmRestore(data,"Импорт копии");
+    return;
+  }
+
+  // Отдельные документы и упражнения добавляются к существующим.
+  // Они не должны занять ID записей, на которые уже ссылаются циклы.
+  var items;
+  try{
+    if(data.format==="cb.lib" && Array.isArray(data.items)){
+      items=data.items.map(sCard);
+      if(!items.length || !validCollection(items,validCard))throw new Error();
+      S.ex=S.ex.concat(items);
+    }else if(data.format==="cb.docs" && Array.isArray(data.docs)){
+      items=data.docs.map(sDoc);
+      if(!items.length || !validCollection(items,validDoc))throw new Error();
+      S.docs=items.concat(S.docs);
+    }else{
+      toast("Неизвестный формат файла","err");
+      return;
+    }
+  }catch(error){toast("В файле нет записей или они повреждены","err");return}
+  var saved=await save();
+  render(1);
+  if(saved)toast((data.format==="cb.lib"?"Импортировано упражнений: ":"Импортировано занятий: ")+items.length);
+}

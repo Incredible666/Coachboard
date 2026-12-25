@@ -142,7 +142,7 @@ return '<div class="vh rv"><div><div class="ab s"></div><h2>Настройки �
 ls("ages","Возрасты")+ls("places","Места")+ls("loads","Нагрузка")+ls("regimes","Режим")+ls("periods","Период цикла")+"</div>"+
 '<div class="card pc rv" style="--d:.05s;gap:12px"><h4 class="d" style="font-size:13px;color:var(--li)">Данные</h4>'+
 '<p style="font-size:12.5px;color:var(--mu)">Всё хранится в этом браузере. Резервная копия переносит занятия, циклы, состав и библиотеку на другой компьютер.</p>'+
-'<div class="ca"><button class="btn p" data-a="expall">'+ic("dl","i s")+'Скачать копию</button><button class="btn" data-a="imp">'+ic("ul","i s")+'Импорт JSON</button><button class="btn" data-a="expdocs">'+ic("dl","i s")+'Занятия</button><button class="btn" data-a="explib">'+ic("dl","i s")+'Библиотека</button></div>'+
+'<div class="ca"><button class="btn p" data-a="expall">'+ic("dl","i s")+'Скачать копию</button><button class="btn" data-a="imp">'+ic("ul","i s")+'Импорт JSON</button><button class="btn" data-a="backups">Автокопии</button><button class="btn" data-a="expdocs">'+ic("dl","i s")+'Занятия</button><button class="btn" data-a="explib">'+ic("dl","i s")+'Библиотека</button></div>'+
 '<div style="border-top:1px dashed var(--ln);padding-top:12px;display:flex;gap:8px;flex-wrap:wrap"><button class="btn dg" data-a="reset">'+ic("alert","i s")+'Сбросить к демо</button><button class="btn" data-a="theme">'+ic("sun","i s")+"Тема</button></div></div>"+(typeof CB_CLOUD!=="undefined"?CB_CLOUD.panel():"")+
 '<div class="card pc rv" style="--d:.1s;gap:10px"><h4 class="d" style="font-size:13px;color:var(--li)">Инвентарь редактора</h4>'+
 '<div style="display:flex;flex-wrap:wrap;gap:10px">'+IK.map(function(k){
@@ -169,7 +169,7 @@ v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+
 else{location.hash="#docs";return}
 fst();scrollTo(0,keep?y:0);
 var n=document.querySelector(".mcw");if(n&&U.sl)n.scrollLeft=U.sl}
-addEventListener("hashchange",function(){render()});
+addEventListener("hashchange",function(){if(S)render()});
 
 /* ---------- СОЗДАНИЕ ЗАНЯТИЯ ---------- */
 function mkDoc(date,age,md,load,tasks,place,time){var c=S.club,

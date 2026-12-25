@@ -6,6 +6,9 @@
    ============================================================ */
 "use strict";
 
+// Версия данных независима от версии хранилищ IndexedDB.
+var DATA_VERSION=10;
+
 /* ---------- СПРАВОЧНИКИ БЛАНКА ---------- */
 var PAR=[["key","Key Players"],["phase","Фаза игры"],["total","Общее время"],["series","Серии"],["reps","Повторы"],["pause","Паузы"],["pchar","Х-р паузы"],["vol","Объем (м)"],["int","Инт-ть (1-5)"]];
 var AN=[["struct","Структура (инвентарь, организация)"],["coop","Взаимодействие тренеров"],["disc","Дисциплина"],["match","Соответствие теме занятия|Соотв. задаче"],["means","|Подбор средств"],["coach","Коучинг (стоп-кадр, примеры, понимание задачи игроками)"],["real","Реалистичность (футбольно ли?)"],["int","Интенсивность"],["benefit","Польза для игроков (научились ли, получили ли удовольствие)"]];
@@ -36,8 +39,27 @@ m.days=m.days||[];m.days.forEach(function(d,i){d.wd=WD[i%7];
 if(!d.date){var f=new Date(m.from);f.setDate(f.getDate()+i);d.date=iso(f)}});
 return m}
 function redate(m){var f=new Date(m.from);
+if(!Number.isFinite(f.getTime()))return;
 m.days.forEach(function(d,i){var x=new Date(f);x.setDate(f.getDate()+i);d.date=iso(x)});
 var t=new Date(f);t.setDate(f.getDate()+m.days.length-1);m.to=iso(t)}
+
+/* Ссылки хранятся на стороне дня и недели. Даты и названия могут
+   повторяться, поэтому не пытаемся угадать утраченные ID. */
+function missingLinks(state){
+  var docs=new Set(state.docs.map(d=>d.id)),micro=new Set(state.micro.map(m=>m.id));
+  var missing=0;
+  state.micro.forEach(m=>m.days.forEach(d=>{if(d.docId && !docs.has(d.docId))missing++}));
+  state.meso.forEach(m=>m.weeks.forEach(w=>{if(w.microId && !micro.has(w.microId))missing++}));
+  return missing;
+}
+
+function detachLinks(rows,field,id){
+  var linked=rows.filter(row=>row[field]===id);
+  linked.forEach(row=>{row[field]=null});
+  return function(){
+    linked.forEach(row=>{if(!row[field])row[field]=id});
+  };
+}
 
 /* ---------- ДЕМО-НАБОР ---------- */
 function seed(){
@@ -71,14 +93,39 @@ days:[["2026-11-23","MD-4","Развивающий","Салют 1/2","15:30 – 
 return{date:a[0],wd:WD[i],md:a[1],nature:a[2],place:a[3],time:a[4],pre:a[5],magnitude:a[6],volume:a[7],theory:a[8],tasks:a[9],docId:null}})};
 [d1,d2].forEach(function(d){mi.days.forEach(function(x){if(x.date==d.date&&!x.docId)x.docId=d.id})});
 var me=newMeso();me.name="Декабрь · соревновательный";me.from="2026-11-30";me.to="2026-12-27";me.goals="Стабильность владения под давлением, реализация моментов";me.weeks[0].microId=mi.id;
-return{v:9,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:["Развивающий","Поддерживающий","Восстановительный","Игровой"],periods:["Соревновательный","Подготовительный","Переходный"]},
+return{v:DATA_VERSION,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:["Развивающий","Поддерживающий","Восстановительный","Игровой"],periods:["Соревновательный","Подготовительный","Переходный"]},
 players:ps,docs:[d1,d2],micro:[mi],meso:[me],ex:[c1,c2,c3,c4].map(function(c){var e=cl(c);e.id=uid();e.name=c.title+" · "+c.desc.split("\n")[0];return e}),views:[],set:{theme:"dark"}}}
 
 /* ---------- ХРАНИЛИЩЕ ---------- */
-var KEY="coachboard.v9",S=null,
+var KEY="coachboard.v"+DATA_VERSION,S=null,
 U={q:"",sort:"date",age:"",year:null,month:null,sel:{},cf:null,tc:{},tm:null,pick:null,lib:null,drag:null,view:null,sl:0};
-function save(){fst();persistNow(S)}
-function load(){/* устарело: загрузку выполняет bootLoad() из storage.js */}
+function save(){
+  fst();
+  if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
+  return persistNow(S);
+}
+// Полное восстановление применяется только после успешной записи.
+// Оставлять активными таймер и «Вернуть» от прежней базы нельзя.
+async function applySnapshot(state,openDocs){
+  clearTimeout(U.tm);
+  U.tm=null;
+  document.body.inert=true;
+  try{
+    if(!await persistNow(state))return false;
+    S=state;
+    U.sel={};
+    U.tc={};
+    U.q=U.age="";
+    U.year=U.month=U.view=null;
+    theme();
+    if(openDocs)location.hash="#docs";
+    render();
+    return true;
+  }finally{
+    document.body.inert=false;
+  }
+}
+
 function fst(){var e=$("#footStat");if(e&&S)e.textContent="· "+S.docs.length+" "+pl(S.docs.length,"занятие","занятия","занятий")+" · "+S.micro.length+" микро · "+S.meso.length+" мезо · "+(JSON.stringify(S).length/1024).toFixed(0)+" КБ"}
 
 /* ---------- ТОСТЫ И МОДАЛКИ ---------- */
@@ -96,7 +143,14 @@ function conf(t,x,y,f){U.cf=f;modal("<h3>"+es(t)+'</h3><p class="ms">'+es(x)+'</
 /* ---------- АВТОСОХРАНЕНИЕ ---------- */
 function autos(){var e=$("#sv");if(e){e.classList.add("sv");e.innerHTML="<i></i>Сохранение…"}clearTimeout(U.tm);
 U.tm=setTimeout(function(){var r=rt(),o=r.p=="doc"?doc():r.p=="miedit"?S.micro.filter(function(x){return x.id==r.id})[0]:r.p=="meedit"?S.meso.filter(function(x){return x.id==r.id})[0]:null;
-if(o)o.upd=Date.now();save();var q=$("#sv");if(q){q.classList.remove("sv");q.innerHTML="<i></i>Сохранено "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"})}},450)}
+if(o)o.upd=Date.now();
+var timer=U.tm;
+save().then(function(ok){
+  if(e && timer===U.tm){
+    e.classList.remove("sv");
+    e.innerHTML="<i></i>"+(ok?"Сохранено "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"Не сохранено");
+  }
+})},450)}
 
 /* ---------- ПОЛЯ БЛАНКА ---------- */
 var PR=false,MP=false;

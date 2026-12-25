@@ -111,6 +111,6 @@ rows+='<tr class="mc-app"><td class="mc-lab" style="background:#f0f0f0">Трен
 return '<td><select class="mc-sel" data-b="mi|'+m.id+"|d|"+i+'|docId"><option value="">— нет —</option>'+
 opts.map(function(o){return '<option value="'+o.id+'"'+(d.docId==o.id?" selected":"")+">"+sd(o.date)+" · "+es(o.age)+"</option>"}).join("")+"</select>"+
 '<button class="mc-mini" data-a="mcdaynew" data-id="'+m.id+'" data-i="'+i+'">＋ создать</button>'+
-(d.docId?'<a class="mc-mini" href="#doc/'+d.docId+'">открыть</a>':"")+"</td>"}).join("")+"</tr>"}
+(d.docId ? (opts.some(o=>o.id===d.docId) ? '<a class="mc-mini" href="#doc/'+d.docId+'">открыть</a>' : '<span>Занятие не найдено</span>') : "")+"</td>"})+"</tr>"}
 return '<div class="mc"><h1>Тренировочный микроцикл</h1><div class="mc-gb"><b>Цели:</b>'+g+"</div>"+
 '<table class="mc-t"><colgroup><col style="width:52mm">'+m.days.map(function(){return "<col>"}).join("")+"</colgroup>"+rows+"</table></div>"}

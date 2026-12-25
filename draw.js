@@ -182,3 +182,15 @@ return !(v?Math.abs(s.x-340)<70&&(s.y<150||s.y>900):Math.abs(s.y-340)<70&&(s.x<1
 (v?[I("goalL",340,16,{c:GY,s:.68}),I("goalL",340,1034,{c:GY,s:.68,r:180})]
 :[I("goalL",16,340,{c:GY,s:.68,r:270}),I("goalL",1034,340,{c:GY,s:.68,r:90})]).forEach(function(g){dr.shapes.unshift(g)});
 dr.dg=1}
+// При полном восстановлении проверяем параметры SVG без округления,
+// обрезки подписей и повторной установки ворот.
+function validShape(s){
+  if(!s || !["p","l","d","a","r","e","t","x","i"].includes(s.t))return false;
+  if(["w","r","s","sz","w2","h2"].some(k=>s[k]!==undefined && !Number.isFinite(s[k])))return false;
+  if([s.c,s.c2].some(c=>c!==undefined && (typeof c!=="string" || !/^#[a-f0-9]{3,8}$/i.test(c))))return false;
+  function point(p){return p && Number.isFinite(p.x) && Number.isFinite(p.y)}
+  function pair(p){return Array.isArray(p) && p.length===2 && p.every(Number.isFinite)}
+  if(s.t==="p")return Array.isArray(s.p) && s.p.every(point);
+  if(["l","d","a"].includes(s.t))return pair(s.a) && pair(s.b);
+  return point(s) && (s.t!=="i" || IK.includes(s.k));
+}
