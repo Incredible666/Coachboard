@@ -17,7 +17,7 @@ class StaticFiles(SimpleHTTPRequestHandler):
         pass
 
 
-class Backups(unittest.TestCase):
+class BrowserCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.server = ThreadingHTTPServer(("127.0.0.1", 0), StaticFiles)
@@ -66,6 +66,8 @@ class Backups(unittest.TestCase):
         self.page.reload()
         self.page.wait_for_function("S && document.querySelector('#app').children.length")
 
+
+class Backups(BrowserCase):
     def assert_links(self, data):
         micro_id = data["meso"][0]["weeks"][0]["microId"]
         micro = next(m for m in data["micro"] if m["id"] == micro_id)

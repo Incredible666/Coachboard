@@ -47,7 +47,7 @@ return '<div class="fcd" draggable="'+(PR?"false":"true")+'" data-dc="'+c.id+'">
 '<button data-a="cdup" data-id="'+c.id+'">копия</button>'+
 '<button class="dg" data-a="cdel" data-id="'+c.id+'">удалить</button></div>')+"</div>"}
 
-for(i=0;i<4;i++)tk+='<div style="display:flex;gap:1mm;align-items:center;border-bottom:1px solid #111;padding:.3mm 0"><span>'+(i+1)+".</span>"+F(d.tasks[i]||"","s|task"+i,0,0,1)+"</div>";
+tk=TopicUI.taskFields(d);
 
 var p1='<div class="fpg">'+
 '<table class="ft" style="margin-bottom:1.6mm"><colgroup><col style="width:44%"><col style="width:7%"><col style="width:11%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:8%"><col style="width:8%"></colgroup>'+
@@ -112,5 +112,5 @@ return '<td><select class="mc-sel" data-b="mi|'+m.id+"|d|"+i+'|docId"><option va
 opts.map(function(o){return '<option value="'+o.id+'"'+(d.docId==o.id?" selected":"")+">"+sd(o.date)+" · "+es(o.age)+"</option>"}).join("")+"</select>"+
 '<button class="mc-mini" data-a="mcdaynew" data-id="'+m.id+'" data-i="'+i+'">＋ создать</button>'+
 (d.docId ? (opts.some(o=>o.id===d.docId) ? '<a class="mc-mini" href="#doc/'+d.docId+'">открыть</a>' : '<span>Занятие не найдено</span>') : "")+"</td>"})+"</tr>"}
-return '<div class="mc"><h1>Тренировочный микроцикл</h1><div class="mc-gb"><b>Цели:</b>'+g+"</div>"+
+return '<div class="mc"><h1>Тренировочный микроцикл</h1>'+TopicUI.summary(m)+'<div class="mc-gb"><b>Цели:</b>'+g+"</div>"+
 '<table class="mc-t"><colgroup><col style="width:52mm">'+m.days.map(function(){return "<col>"}).join("")+"</colgroup>"+rows+"</table></div>"}

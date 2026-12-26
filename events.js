@@ -33,11 +33,14 @@ if(a=="undo"){f=U.tc[id];tclose(id);if(f)f();return}
 if(a=="ay"){U.year=el.dataset.y?+el.dataset.y:null;U.month=null;render(1);return}
 if(a=="am"){mo=+el.dataset.m;U.month=U.month==mo?null:mo;render(1);return}
 if(a=="aclear"){U.year=null;U.month=null;render(1);return}
+if(a==="topics"){TopicUI.open(el.dataset.list,id);return}
+if(a==="annualAdd"){TopicUI.addPlan();return}
+if(a==="annualDel"){TopicUI.removePlan(id);return}
 if(a=="newdoc"){newDoc();return}
 if(a=="dcreate"){n=mkDoc($("#nd").value||td(),$("#na").value,$("#nm").value,$("#nl").value,[$("#n1").value],$("#np").value,$("#nt").value);
-S.docs.unshift(n);save();mclose();location.hash="#doc/"+n.id;toast("Бланк создан");return}
+n.themeIds=U.draft.themeIds;S.docs.unshift(n);save();mclose();location.hash="#doc/"+n.id;toast("Бланк создан");return}
 if(a=="pdf"){pdf(id);return}
-if(a=="dexp"){p=S.docs.filter(function(x){return x.id==id})[0];if(p)dl("tz-"+p.date+"-"+p.age+".json",{format:"cb.docs",v:DATA_VERSION,docs:[p]});return}
+if(a=="dexp"){p=S.docs.filter(function(x){return x.id==id})[0];if(p)dl("tz-"+p.date+"-"+p.age+".json",Themes.exportDocs([p]));return}
 if(a=="ddup"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
 q=cl(p);q.id=uid();q.upd=Date.now();q.cards.forEach(function(x){x.id=uid()});S.docs.unshift(q);save();render(1);toast("Занятие продублировано");return}
 if(a=="ddel"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
@@ -85,7 +88,7 @@ if(a=="ldel"){e2=S.ex.filter(function(x){return x.id==id})[0];if(!e2)return;
 i=S.ex.indexOf(e2);S.ex.splice(i,1);save();mclose();U.lib=null;render(1);
 undot("Упражнение удалено",function(){S.ex.splice(Math.min(i,S.ex.length),0,e2)});return}
 if(a=="explib"){dl("coachboard-lib.json",{format:"cb.lib",v:DATA_VERSION,items:S.ex});return}
-if(a=="expdocs"){dl("coachboard-docs.json",{format:"cb.docs",v:DATA_VERSION,docs:S.docs});return}
+if(a=="expdocs"){dl("coachboard-docs.json",Themes.exportDocs(S.docs));return}
 if(a=="expall"){dl("coachboard-backup.json",fullBackup());return}
 if(a=="backups"){showBackups();return}
 if(a=="restore"){var key=$("#backupDate").value;mclose();restoreBackup(key);return}
@@ -123,7 +126,7 @@ m.weekNo=Math.max(1,(m.weekNo||1)+(+el.dataset.v>0?1:-1));save();render(1);toast
 if(a=="mcfill"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m)return;k=0;
 m.days.forEach(function(dd){dc=S.docs.filter(function(x){return x.id==dd.docId})[0];if(!dc)return;k++;
 dd.place=dc.place||dd.place;dd.time=dc.time||dd.time;
-dd.tasks=dc.tasks.filter(Boolean).map(function(t,j2){return (j2+1)+". "+t}).join("\n")||dd.tasks;
+dd.tasks=Themes.taskLines(dc).map(function(t,j2){return (j2+1)+". "+t}).join("\n")||dd.tasks;
 dd.pre=dc.pre||dc.pre;dd.md=dc.md||dd.md;dd.magnitude=dc.load||dd.magnitude;dd.nature=dc.regime||dd.nature;
 dd.volume=dc.cards.reduce(function(s2,c2){return s2+(parseInt(c2.p.total)||0)},0)+"'"});
 save();render(1);toast(k?"Заполнено из "+k+" конспектов":"Нет привязанных конспектов",k?"ok":"err");return}
@@ -248,8 +251,8 @@ $("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
 $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
 $("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.5 · бланк ТЗ · данные хранятся локально";
-$("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
-return '<a href="#'+n[0]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
+$("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
+return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");
 $("#pitchBtn").innerHTML=ic("pitch","i s")+'<span class="bt">Поле</span>';
 $("#flipBtn").innerHTML=ic("rot","i s")+'<span class="bt">Поворот поля</span>';

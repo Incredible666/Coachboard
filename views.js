@@ -37,24 +37,24 @@ return '<a class="card pc rv" href="#'+s[0]+'" style="--d:'+(i*.05)+"s;"+(on?"bo
 '<div class="mt"><span>'+ic("board","i s")+s[4]+" "+pl(s[4],"запись","записи","записей")+"</span></div></a>"}).join("")+"</div>"}
 
 /* ---------- СПИСОК ЗАНЯТИЙ ---------- */
-function grid(){var q=U.q.toLowerCase(),
-a=S.docs.filter(function(d){return(!q||(d.date+" "+d.age+" "+d.place+" "+d.tasks.join(" ")).toLowerCase().indexOf(q)>=0)&&(!U.age||d.age==U.age)&&inPeriod(d.date)});
+function grid(){var q=Themes.fold(U.q),map=Themes.index(S.club.themes),
+a=S.docs.filter(function(d){return(!q||Themes.fold([d.date,d.age,d.place,...Themes.taskLines(d,map),...Themes.selected(d,map).map(t=>Themes.searchText(t,map))].join(" ")).includes(q))&&(!U.age||d.age==U.age)&&inPeriod(d.date)});
 a.sort(function(x,y){return U.sort=="date"?(y.date||"").localeCompare(x.date||""):U.sort=="upd"?y.upd-x.upd:x.age.localeCompare(y.age)});
 if(!a.length)return '<div class="empty rv">'+ic("board","i x")+'<b>В этом периоде занятий нет</b><span>Выберите другой месяц или создайте занятие.</span><button class="btn p" data-a="newdoc">'+ic("plus","i s")+"Новое занятие</button></div>";
 return '<div class="g g3">'+a.map(function(d,i){var pr=d.roster.filter(function(r){return r.was}).length;
 return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.4)+'s"><div class="r1"><h3><a href="#doc/'+d.id+'">'+es(d.age)+" · "+es(d.place)+'</a></h3><span class="db">'+sd(d.date)+'</span></div>'+
 '<div class="th" style="aspect-ratio:680/420">'+(d.cards[0]?svgOf(d.cards[0].dr):"")+"</div>"+
 '<div class="mt"><span>'+ic("clock","i s")+es(d.time)+"</span><span>"+ic("users","i s")+pr+"/"+d.roster.length+"</span><span>"+ic("lib","i s")+d.cards.length+" карт.</span></div>"+
-'<div class="sc">'+d.tasks.filter(Boolean).slice(0,3).map(function(t,j){return '<span class="tg">'+(j+1)+". "+es(t.slice(0,28))+(t.length>28?"…":"")+"</span>"}).join("")+"</div>"+
+'<div class="sc">'+Themes.taskLines(d,map).slice(0,3).map(function(t,j){return '<span class="tg">'+(j+1)+". "+es(t.slice(0,28))+(t.length>28?"…":"")+"</span>"}).join("")+"</div>"+
 '<div class="ca"><a class="btn sm" href="#doc/'+d.id+'">'+ic("edit","i s")+'Открыть</a><button class="btn sm" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF</button><button class="ib" data-a="ddup" data-id="'+d.id+'" title="Дублировать">'+ic("copy","i s")+'</button><button class="ib dg" data-a="ddel" data-id="'+d.id+'" title="Удалить">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"}
 function vrow(){return '<span class="gl">'+ic("mark","i s")+" Виды</span>"+
 S.views.map(function(v){return '<span class="chip'+(U.view==v.id?" on":"")+'"><button data-a="vapply" data-id="'+v.id+'">'+es(v.name)+'</button><button class="vx" data-a="vdel" data-id="'+v.id+'">'+ic("x","i s")+"</button></span>"}).join("")+
 '<button class="chip" data-a="vsave">'+ic("plus","i s")+"Сохранить вид</button>"}
 function vDocs(){return '<section class="hero rv"><svg class="pm" viewBox="0 0 1050 680" fill="none" stroke="currentColor" stroke-width="3"><rect x="28" y="28" width="994" height="624"/><path d="M525 28v624"/><circle cx="525" cy="340" r="73"/><rect x="28" y="179" width="132" height="322"/><rect x="890" y="179" width="132" height="322"/></svg>'+
 '<h1>Планирование<br><em>тренировочного процесса</em></h1><p>Тренировки, микроциклы и мезоциклы в одном месте. Материалы разложены по годам и месяцам: выберите период — и увидите только занятия этого месяца. Схемы рисуются стилусом, пальцем или мышью и печатаются на A4.</p>'+
-'<div class="ca" style="margin-top:18px"><button class="btn p" data-a="newdoc">'+ic("plus","i s")+'Новое занятие</button><button class="btn" data-a="micnew">'+ic("plus","i s")+'Микроцикл</button><button class="btn" data-a="mesnew">'+ic("plus","i s")+"Мезоцикл</button></div></section>"+
+'<div class="ca" style="margin-top:18px"><button class="btn p" data-a="newdoc">'+ic("plus","i s")+'Новое занятие</button><button class="btn" data-a="micnew">'+ic("plus","i s")+'Микроцикл</button><button class="btn" data-a="mesnew">'+ic("plus","i s")+'Мезоцикл</button><a class="btn" href="#annual">'+ic("calendar","i s")+'Годовой план</a></div></section>'+
 sect("docs")+arch(S.docs)+
-'<div class="tb"><div class="sr">'+ic("search")+'<input class="in" id="q" placeholder="Поиск по дате, возрасту, месту, задачам…" value="'+es(U.q)+'"></div>'+
+'<div class="tb"><div class="sr">'+ic("search")+'<input class="in" id="q" placeholder="Поиск по дате, задачам, темам, М+ или М−…" value="'+es(U.q)+'"></div>'+
 '<select class="in" data-c="age"><option value="">Все возрасты</option>'+S.club.ages.map(function(a){return "<option"+(U.age==a?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select>"+
 '<select class="in" data-c="sort"><option value="date"'+(U.sort=="date"?" selected":"")+'>Сначала новые</option><option value="upd"'+(U.sort=="upd"?" selected":"")+'>По изменению</option><option value="age"'+(U.sort=="age"?" selected":"")+'>По возрасту</option></select></div>'+
 '<div class="tb" style="margin-top:-4px">'+vrow()+'</div><div id="dg">'+grid()+"</div>"}
@@ -83,7 +83,7 @@ return '<div class="dt"><a class="btn sm gh" href="#micro">'+ic("lf","i s")+'К 
 '<div class="f" style="width:158px"><label>Понедельник недели</label><input class="in" type="date" data-b="mf|'+m.id+'" value="'+m.from+'"></div>'+
 '<div class="f" style="width:100px"><label>Неделя №</label><input class="in" type="number" min="1" data-b="mi|'+m.id+'|weekNo" value="'+m.weekNo+'"></div>'+
 '<button class="btn sm" data-a="mcshift" data-id="'+m.id+'" data-v="-7">'+ic("lf","i s")+'Неделя</button><button class="btn sm" data-a="mcshift" data-id="'+m.id+'" data-v="7">Неделя'+ic("rr","i s")+"</button></div>"+
-'<div class="mcw rv">'+sheet(m)+"</div>"}
+TopicUI.panel('micro',m)+'<div class="mcw rv">'+sheet(m)+"</div>"}
 
 /* ---------- МЕЗОЦИКЛЫ ---------- */
 function vMeso(){var a=S.meso.filter(function(m){return(!U.year||ym(m.from).y==U.year)&&(U.month==null||ym(m.from).m==U.month)});
@@ -104,7 +104,7 @@ return '<div class="dt"><a class="btn sm gh" href="#meso">'+ic("lf","i s")+'К �
 '<div class="f"><label>Окончание</label><input class="in" type="date" data-b="me|'+m.id+'|to" value="'+m.to+'"></div></div>'+
 '<div class="f" style="margin-top:12px"><label>Цели блока</label><textarea class="in" rows="2" data-b="me|'+m.id+'|goals">'+es(m.goals)+"</textarea></div>"+
 '<div class="f" style="margin-top:12px"><label>Примечания</label><textarea class="in" rows="2" data-b="me|'+m.id+'|notes">'+es(m.notes)+"</textarea></div></div>"+
-'<div class="pn rv"><h4>Недели блока</h4><table class="pt"><thead><tr><th style="width:170px">Неделя</th><th>Фокус</th><th style="width:120px">Нагрузка</th><th style="width:250px">Микроцикл</th><th style="width:46px"></th></tr></thead><tbody>'+
+TopicUI.panel('meso',m)+'<div class="pn rv"><h4>Недели блока</h4><table class="pt"><thead><tr><th style="width:170px">Неделя</th><th>Фокус</th><th style="width:120px">Нагрузка</th><th style="width:250px">Микроцикл</th><th style="width:46px"></th></tr></thead><tbody>'+
 m.weeks.map(function(w,i){var b="me|"+m.id+"|w|"+i+"|";
 return '<tr><td><input class="in" data-b="'+b+'name" value="'+es(w.name)+'"></td>'+
 '<td><input class="in" data-b="'+b+'focus" value="'+es(w.focus)+'" placeholder="Развитие / поддержание…"></td>'+
@@ -139,7 +139,7 @@ function ls(k,l){return '<div class="f"><label>'+l+'</label><input class="in" da
 return '<div class="vh rv"><div><div class="ab s"></div><h2>Настройки клуба</h2><div class="sub">Справочники бланка, данные, импорт и экспорт</div></div></div><div class="g g2" style="margin-top:15px">'+
 '<div class="card pc rv" style="gap:12px"><h4 class="d" style="font-size:13px;color:var(--li)">Клуб</h4>'+
 '<div class="f"><label>Название в шапке бланка</label><input class="in" data-b="club|name" value="'+es(c.name)+'"></div>'+
-ls("ages","Возрасты")+ls("places","Места")+ls("loads","Нагрузка")+ls("regimes","Режим")+ls("periods","Период цикла")+"</div>"+
+ls("ages","Возрасты")+ls("places","Места")+ls("loads","Нагрузка")+ls("regimes","Режим")+ls("periods","Период цикла")+'<button class="btn" data-a="topics" data-list="catalog">'+ic("mark","i s")+' Справочник тем</button></div>'+
 '<div class="card pc rv" style="--d:.05s;gap:12px"><h4 class="d" style="font-size:13px;color:var(--li)">Данные</h4>'+
 '<p style="font-size:12.5px;color:var(--mu)">Всё хранится в этом браузере. Резервная копия переносит занятия, циклы, состав и библиотеку на другой компьютер.</p>'+
 '<div class="ca"><button class="btn p" data-a="expall">'+ic("dl","i s")+'Скачать копию</button><button class="btn" data-a="imp">'+ic("ul","i s")+'Импорт JSON</button><button class="btn" data-a="backups">Автокопии</button><button class="btn" data-a="expdocs">'+ic("dl","i s")+'Занятия</button><button class="btn" data-a="explib">'+ic("dl","i s")+'Библиотека</button></div>'+
@@ -158,6 +158,7 @@ if(r.p=="docs")v.innerHTML=vDocs();
 else if(r.p=="club")v.innerHTML=vClub();
 else if(r.p=="lib")v.innerHTML=vLib();
 else if(r.p=="set")v.innerHTML=vSet();
+else if(r.p=="annual")v.innerHTML=TopicUI.annual();
 else if(r.p=="micro")v.innerHTML=vMicro();
 else if(r.p=="meso")v.innerHTML=vMeso();
 else if(r.p=="miedit"){m=S.micro.filter(function(x){return x.id==r.id})[0];if(!m){location.hash="#micro";return}v.innerHTML=vMicroEdit(m)}
@@ -165,7 +166,7 @@ else if(r.p=="meedit"){m=S.meso.filter(function(x){return x.id==r.id})[0];if(!m)
 else if(r.p=="doc"){d=doc();if(!d){location.hash="#docs";return}
 v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+'К занятиям</a><b class="d" style="font-size:15px">'+es(d.age)+" · "+sd(d.date)+'</b><span class="tg" style="color:var(--sk)">'+es(d.md)+'</span><span class="tg" style="color:var(--am)">'+es(d.load)+'</span><span class="tg">'+es(d.period)+'</span><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span>'+
 '<button class="btn sm" data-a="cadd">'+ic("plus","i s")+'Карточка</button><button class="btn sm p" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm" data-a="dexp" data-id="'+d.id+'">'+ic("dl","i s")+'JSON</button><button class="btn sm dg" data-a="ddel" data-id="'+d.id+'">'+ic("trash","i s")+"</button></div>"+
-'<div class="pw rv">'+form(d)+"</div>"}
+TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>"}
 else{location.hash="#docs";return}
 fst();scrollTo(0,keep?y:0);
 var n=document.querySelector(".mcw");if(n&&U.sl)n.scrollLeft=U.sl}
@@ -173,7 +174,7 @@ addEventListener("hashchange",function(){if(S)render()});
 
 /* ---------- СОЗДАНИЕ ЗАНЯТИЯ ---------- */
 function mkDoc(date,age,md,load,tasks,place,time){var c=S.club,
-n={id:uid(),date:date,age:age,stage:"Тренировочный",time:time||"15:30 – 17:00",place:place||c.places[0],club:c.name,
+n={id:uid(),themeIds:[],prepTasks:{},date:date,age:age,stage:"Тренировочный",time:time||"15:30 – 17:00",place:place||c.places[0],club:c.name,
 coaches:"Безумов Е.С.\nМусагалиев Д.Р.\nКуфин Д.В.",load:load||"Высокая",regime:c.regimes[0],vol:"",md:md||"MD",
 gk:String(S.players.filter(function(x){return x.gk}).length),field:String(S.players.filter(function(x){return!x.gk}).length),period:c.periods[0],
 tasks:(tasks||[]).slice(0,4),
@@ -183,7 +184,7 @@ an:{struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:
 while(n.tasks.length<4)n.tasks.push("");
 n.cards.forEach(function(x){addGoals(x.dr)});
 return n}
-function newDoc(){var c=S.club;
+function newDoc(){var c=S.club;U.draft={themeIds:[]};
 modal('<h3>Новое занятие</h3><p class="ms">Состав ('+S.players.length+' чел.) переносится в бланк автоматически</p><div class="mg">'+
 '<div class="f"><label>Дата</label><input class="in" type="date" id="nd" value="'+td()+'"></div>'+
 '<div class="f"><label>Возраст</label><select class="in" id="na">'+c.ages.map(function(a){return "<option"+(a=="U12"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div>"+
@@ -191,8 +192,8 @@ modal('<h3>Новое занятие</h3><p class="ms">Состав ('+S.players
 '<div class="f"><label>Время</label><input class="in" id="nt" value="15:30 – 17:00"></div>'+
 '<div class="f"><label>День по МЦ</label><input class="in" id="nm" value="MD-5"></div>'+
 '<div class="f"><label>Нагрузка</label><select class="in" id="nl">'+c.loads.map(function(a){return "<option"+(a=="Высокая"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div></div>"+
-'<div class="f" style="margin-top:12px"><label>Задача 1</label><input class="in" id="n1" placeholder="Продвижение из зоны 1 в зону 2 по флангу"></div>'+
-'<div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn p" data-a="dcreate">'+ic("check","i s")+"Создать бланк</button></div>");
+'<div class="f" style="margin-top:12px"><label>Общая задача</label><input class="in" id="n1" placeholder="Продвижение из зоны 1 в зону 2 по флангу"></div>'+
+'<div id="draftThemes">'+TopicUI.panel("draft",U.draft)+'</div><div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn p" data-a="dcreate">'+ic("check","i s")+"Создать бланк</button></div>");
 setTimeout(function(){var e=$("#n1");if(e)e.focus()},60)}
 
 /* ---------- МОДАЛКИ БИБЛИОТЕКИ И СОСТАВА ---------- */

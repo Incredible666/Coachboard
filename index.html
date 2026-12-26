@@ -1,27 +1,5 @@
-<!-- ============================================================
-  CoachBoard v0.5 · МНОГОФАЙЛОВАЯ СБОРКА · файл 1 из 7: index.html
-  ------------------------------------------------------------
-  Создайте папку CoachBoard и положите в неё РОВНО эти файлы:
-
-  CoachBoard/
-  ├── index.html   ← этот файл (оболочка, ничего править не нужно)
-  ├── style.css    ← все стили            (пришлю следующим)
-  ├── core.js      ← утилиты, иконки, инвентарь, геометрия, данные
-  ├── forms.js     ← бланк ТЗ + бланк микроцикла
-  ├── views.js     ← экраны, роутер, модальные окна
-  ├── io.js        ← печать A4 + импорт/экспорт JSON
-  ├── editor.js    ← редактор схем (холст, инструменты, инвентарь)
-  └── events.js    ← обработчики событий + запуск приложения
-
-  ВАЖНО:
-  • Порядок <script> ниже менять нельзя — каждый следующий файл
-    использует функции предыдущих.
-  • НЕ добавляйте type="module" — иначе двойной клик по index.html
-    перестанет работать (браузер блокирует модули по file://).
-  • Все файлы должны лежать в ОДНОЙ папке, рядом.
-  • Запуск: двойной клик по index.html. Интернет не нужен.
-  • Правка одного экрана = замена одного маленького файла.
-============================================================ -->
+<!-- CoachBoard. Для автономного запуска оставьте HTML, CSS и JS в одном каталоге.
+     Порядок обычных скриптов внизу страницы учитывает их зависимости. -->
 <!DOCTYPE html>
 <html lang="ru" data-theme="dark">
 <head>
@@ -79,12 +57,14 @@
 </div>
 
 <div id="modal"></div>
+<dialog id="themePicker" aria-labelledby="topicTitle"></dialog>
 <div id="toasts"></div>
 <input type="file" id="file" accept=".json,application/json" style="display:none">
 
 <!-- ПОРЯДОК ПОДКЛЮЧЕНИЯ МЕНЯТЬ НЕЛЬЗЯ -->
 <script src="core.js"></script>
 <script src="draw.js"></script>
+<script src="themes.js"></script>
 <script src="data.js"></script>
 <script src="storage.js"></script>
 <script src="cloud.js"></script>
@@ -92,6 +72,7 @@
 <script src="views.js"></script>
 <script src="io.js"></script>
 <script src="editor.js"></script>
+<script src="theme-picker.js"></script>
 <script src="events.js"></script>
 </body>
 </html>

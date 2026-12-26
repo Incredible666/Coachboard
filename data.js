@@ -22,10 +22,10 @@ if(i==2||i==5)day.magnitude="Выходной";
 else{day.nature="Развивающий";day.place=S.club.places[0]||"Салют 1/2";day.time="15:30 – 17:00";day.magnitude="Высокая";day.volume="90'"}
 days.push(day)}
 var t=new Date(f);t.setDate(f.getDate()+6);
-return{id:uid(),mc:1,name:"Тренировочный микроцикл",age:S.club.ages[2]||S.club.ages[0]||"U12",weekNo:1,from:iso(f),to:iso(t),amplua:"–",goals:[0,1,2,3].map(function(i){return{t:"",c:GC[i]}}),days:days,notes:"",upd:Date.now()}}
+return{id:uid(),themeIds:[],mc:1,name:"Тренировочный микроцикл",age:S.club.ages[2]||S.club.ages[0]||"U12",weekNo:1,from:iso(f),to:iso(t),amplua:"–",goals:[0,1,2,3].map(function(i){return{t:"",c:GC[i]}}),days:days,notes:"",upd:Date.now()}}
 function newMeso(){var d=new Date(),f=new Date(d.getFullYear(),d.getMonth(),1),t=new Date(d.getFullYear(),d.getMonth()+1,0),w=[],i;
 for(i=0;i<4;i++)w.push({name:"Неделя "+(i+1),focus:"",load:"Средняя",microId:null});
-return{id:uid(),name:MON[f.getMonth()]+" · мезоцикл",age:"U12",from:iso(f),to:iso(t),goals:"",notes:"",weeks:w,upd:Date.now()}}
+return{id:uid(),themeIds:[],name:MON[f.getMonth()]+" · мезоцикл",age:"U12",from:iso(f),to:iso(t),goals:"",notes:"",weeks:w,upd:Date.now()}}
 
 /* ---------- МИГРАЦИЯ СТАРЫХ МИКРОЦИКЛОВ ---------- */
 function mcNorm(m){
@@ -93,8 +93,10 @@ days:[["2026-11-23","MD-4","Развивающий","Салют 1/2","15:30 – 
 return{date:a[0],wd:WD[i],md:a[1],nature:a[2],place:a[3],time:a[4],pre:a[5],magnitude:a[6],volume:a[7],theory:a[8],tasks:a[9],docId:null}})};
 [d1,d2].forEach(function(d){mi.days.forEach(function(x){if(x.date==d.date&&!x.docId)x.docId=d.id})});
 var me=newMeso();me.name="Декабрь · соревновательный";me.from="2026-11-30";me.to="2026-12-27";me.goals="Стабильность владения под давлением, реализация моментов";me.weeks[0].microId=mi.id;
-return{v:DATA_VERSION,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:["Развивающий","Поддерживающий","Восстановительный","Игровой"],periods:["Соревновательный","Подготовительный","Переходный"]},
-players:ps,docs:[d1,d2],micro:[mi],meso:[me],ex:[c1,c2,c3,c4].map(function(c){var e=cl(c);e.id=uid();e.name=c.title+" · "+c.desc.split("\n")[0];return e}),views:[],set:{theme:"dark"}}}
+var state={v:DATA_VERSION,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:["Развивающий","Поддерживающий","Восстановительный","Игровой"],periods:["Соревновательный","Подготовительный","Переходный"]},
+players:ps,docs:[d1,d2],micro:[mi],meso:[me],ex:[c1,c2,c3,c4].map(function(c){var e=cl(c);e.id=uid();e.name=c.title+" · "+c.desc.split("\n")[0];return e}),views:[],set:{theme:"dark"}};
+Themes.normalize(state);
+return state}
 
 /* ---------- ХРАНИЛИЩЕ ---------- */
 var KEY="coachboard.v"+DATA_VERSION,S=null,
