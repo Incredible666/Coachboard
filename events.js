@@ -25,7 +25,7 @@ if(a=="cbcdone"){CB_CLOUD.actConnectDone();return}
 if(a=="cbpush"){CB_CLOUD.actPush();return}
 if(a=="cbpull"){CB_CLOUD.actPull();return}
 if(a=="cboff"){CB_CLOUD.actOff();return}}
-if(a=="mbg"){if(ev.target==el)mclose();return}
+if(a=="mbg"){if(ev.target==el && !$("#planForm"))mclose();return}
 if(a=="mclose"){mclose();if(U.lib){U.lib=null;render(1)}return}
 if(a=="cfyes"){f=U.cf;U.cf=null;mclose();if(f)f();return}
 if(a=="tclose"){tclose(id);return}
@@ -34,8 +34,9 @@ if(a=="ay"){U.year=el.dataset.y?+el.dataset.y:null;U.month=null;render(1);return
 if(a=="am"){mo=+el.dataset.m;U.month=U.month==mo?null:mo;render(1);return}
 if(a=="aclear"){U.year=null;U.month=null;render(1);return}
 if(a==="topics"){TopicUI.open(el.dataset.list,id);return}
-if(a==="annualAdd"){TopicUI.addPlan();return}
-if(a==="annualDel"){TopicUI.removePlan(id);return}
+if(a==="taskTopics"){TopicUI.open("docs",id,el.dataset.kind);return}
+if(a==="annualAdd" || a==="annualEdit"){Planning.edit("annual",id);return}
+if(a==="annualDel"){Planning.removePlan(id);return}
 if(a=="newdoc"){newDoc();return}
 if(a=="dcreate"){n=mkDoc($("#nd").value||td(),$("#na").value,$("#nm").value,$("#nl").value,[$("#n1").value],$("#np").value,$("#nt").value);
 n.themeIds=U.draft.themeIds;S.docs.unshift(n);save();mclose();location.hash="#doc/"+n.id;toast("Бланк создан");return}
@@ -102,7 +103,7 @@ S.views.push(v);U.view=v.id;save();mclose();render(1);toast("Вид сохран
 if(a=="vdel"){i=S.views.map(function(x){return x.id}).indexOf(id);if(i<0)return;
 rm=S.views.splice(i,1)[0];U.view=null;save();render(1);
 undot("Вид удалён",function(){S.views.splice(Math.min(i,S.views.length),0,rm)});return}
-if(a=="micnew"){n=newMicro();S.micro.unshift(n);save();location.hash="#miedit/"+n.id;toast("Микроцикл создан");return}
+if(a=="micnew"){Planning.edit("micro");return}
 if(a=="mesnew"){n=newMeso();S.meso.unshift(n);save();location.hash="#meedit/"+n.id;toast("Мезоцикл создан");return}
 if(a=="micdup"){m=S.micro.filter(function(x){return x.id==id})[0];if(m){n=cl(m);n.id=uid();n.name=m.name+" (копия)";S.micro.unshift(n);save();render(1);toast("Скопировано")}return}
 if(a=="mesdup"){m=S.meso.filter(function(x){return x.id==id})[0];if(m){n=cl(m);n.id=uid();n.name=m.name+" (копия)";S.meso.unshift(n);save();render(1);toast("Скопировано")}return}
@@ -121,8 +122,10 @@ if(a=="micprint"){micPrint(id);return}
 if(a=="mesprint"){mesPrint(id);return}
 if(a=="mcshift"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m)return;
 if(!m.from){toast("Сначала укажите дату начала недели","err");return}
-f2=new Date(m.from);f2.setDate(f2.getDate()+ +el.dataset.v);m.from=iso(f2);redate(m);
-m.weekNo=Math.max(1,(m.weekNo||1)+(+el.dataset.v>0?1:-1));save();render(1);toast("Неделя сдвинута");return}
+m.from=microDate(m.from,+el.dataset.v);redate(m);
+if(!inPeriod(m.from))U.year=U.month=null;
+m.upd=Date.now();
+m.weekNo=Math.max(1,(Number(m.weekNo)||1)+(+el.dataset.v>0?1:-1));save();render(1);toast("Неделя сдвинута");return}
 if(a=="mcfill"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m)return;k=0;
 m.days.forEach(function(dd){dc=S.docs.filter(function(x){return x.id==dd.docId})[0];if(!dc)return;k++;
 dd.place=dc.place||dd.place;dd.time=dc.time||dd.time;
@@ -177,9 +180,15 @@ if(k[0]=="p"){p=S.players.filter(function(y){return y.id==k[1]})[0];if(p){p[k[2]
 if(k[0]=="e"){x=S.ex.filter(function(y){return y.id==k[1]})[0];if(x){st(x,k[2],t.value);autos()}return}
 if(k[0]=="club"){if(Array.isArray(S.club[k[1]]))S.club[k[1]]=t.value.split(",").map(function(s2){return s2.trim()}).filter(Boolean);else S.club[k[1]]=t.value;autos();return}
 if(k[0]=="mg"){m=S.micro.filter(function(y){return y.id==k[1]})[0];if(m&&m.goals[+k[2]]){m.goals[+k[2]].t=t.value;autos()}return}
-if(k[0]=="mf"){m=S.micro.filter(function(y){return y.id==k[1]})[0];if(m){m.from=t.value;redate(m);save();render(1)}return}
 if(k[0]=="mi"){m=S.micro.filter(function(y){return y.id==k[1]})[0];if(!m)return;
-if(k[2]=="d"){dy=m.days[+k[3]];if(dy)dy[k[4]]=t.value}else m[k[2]]=t.value;autos();return}
+if(k[2]==="weekNo"){
+  if(!t.value || !t.validity.valid)return;
+  m.weekNo=t.valueAsNumber;
+  for(const field of $$('[data-b="mi|'+m.id+'|weekNo"]'))if(field!==t)field.value=t.value;
+}else if(k[2]=="d"){dy=m.days[+k[3]];if(dy)dy[k[4]]=t.value}
+else m[k[2]]=t.value;
+if(k[2]==="weekNo" || k[2]==="name")$("#microTitle").textContent=m.name+" · №"+m.weekNo;
+autos();return}
 if(k[0]=="me"){m=S.meso.filter(function(y){return y.id==k[1]})[0];if(!m)return;
 if(k[2]=="w"){w=m.weeks[+k[3]];if(w)w[k[4]]=t.value}else m[k[2]]=t.value;autos()}});
 
@@ -197,7 +206,23 @@ if(k[2]=="t1"||k[2]=="t2"){other=k[2]=="t1"?"t2":"t1";
 if(t.checked){r[other]=false;o2=tr&&tr.querySelector('[data-k="r|'+k[1]+"|"+other+'"]');if(o2){o2.checked=false;o2.parentNode.className=""}}
 t.parentNode.className=t.checked?k[2]:""}
 autos();return}
-var b=t.dataset.b;if(!b||t.tagName!="SELECT")return;k=b.split("|");
+var b=t.dataset.b;if(!b)return;k=b.split("|");
+if(k[0]==="mi" && k[2]==="weekNo"){
+  m=S.micro.find(y=>y.id===k[1]);
+  if(m)t.value=m.weekNo;
+  return;
+}
+if(k[0]==="mf"){
+  m=S.micro.find(y=>y.id===k[1]);
+  if(!m)return;
+  if(!t.value){t.value=m.from;return}
+  m.from=t.value;
+  if(!inPeriod(m.from))U.year=U.month=null;
+  redate(m);
+  m.upd=Date.now();
+  save();render(1);return;
+}
+if(t.tagName!=="SELECT")return;
 if(k[0]=="mi"){m=S.micro.filter(function(x){return x.id==k[1]})[0];if(!m)return;
 if(k[2]=="d"){dy=m.days[+k[3]];if(!dy)return;dy[k[4]]=t.value||null;
 if(k[4]=="magnitude"){tb=t.closest("table");ix=+k[3]+1;cl2=dayCls(dy.magnitude);
@@ -250,7 +275,7 @@ function theme(){document.documentElement.dataset.theme=S.set.theme;
 $("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
 $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
-$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.5 · бланк ТЗ · данные хранятся локально";
+$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.7 · планирование тренировок";
 $("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
 return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");

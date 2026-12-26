@@ -171,7 +171,8 @@ var Themes=(()=>{
     if(!items)return false;
     state.club.themes=items;
     if(state.annual===undefined)state.annual=[];
-    if(!validCollection(state.annual,a=>Number.isInteger(a.year) && typeof a.age==="string"))return false;
+    if(!validCollection(state.annual,a=>Number.isInteger(a.year) && typeof a.age==="string" &&
+      [a.name,a.goals].every(value=>value===undefined || typeof value==="string")))return false;
     const map=index(items);
     return [...state.micro,...state.meso,...state.annual].every(m=>references(m,map));
   }

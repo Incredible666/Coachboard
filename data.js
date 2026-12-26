@@ -15,14 +15,26 @@ var AN=[["struct","Структура (инвентарь, организаци�
 
 /* ---------- КОНСТРУКТОРЫ ЗАПИСЕЙ ---------- */
 function nc(t){return{id:uid(),title:t,desc:"",mu:"",p:{key:"",phase:"",total:"",series:"",reps:"",pause:"",pchar:"",vol:"",int:""},dr:{or:"v",pitch:true,dg:0,shapes:[]}}}
-function blankDay(dt,i,md){return{date:dt,wd:WD[i%7],md:md||"MD",nature:"–",place:"–",time:"–",pre:"–",magnitude:"–",volume:"–",theory:"–",tasks:"–",docId:null}}
-function newMicro(){var f=new Date();f.setDate(f.getDate()-((f.getDay()+6)%7));var days=[],i,mds=["MD-4","MD-3","MD-2","MD-1","MD","MD-1","MD"];
-for(i=0;i<7;i++){var d=new Date(f);d.setDate(f.getDate()+i);var day=blankDay(iso(d),i,mds[i]);
-if(i==2||i==5)day.magnitude="Выходной";
-else{day.nature="Развивающий";day.place=S.club.places[0]||"Салют 1/2";day.time="15:30 – 17:00";day.magnitude="Высокая";day.volume="90'"}
-days.push(day)}
-var t=new Date(f);t.setDate(f.getDate()+6);
-return{id:uid(),themeIds:[],mc:1,name:"Тренировочный микроцикл",age:S.club.ages[2]||S.club.ages[0]||"U12",weekNo:1,from:iso(f),to:iso(t),amplua:"–",goals:[0,1,2,3].map(function(i){return{t:"",c:GC[i]}}),days:days,notes:"",upd:Date.now()}}
+// Дата без часового пояса обозначает местный календарный день.
+function microDate(start,offset){
+  const day=new Date(start+"T12:00:00");
+  day.setDate(day.getDate()+offset);
+  return iso(day);
+}
+function microWeekday(date){
+  return WD[(new Date(date+"T12:00:00").getDay()+6)%7];
+}
+function newMicro(){
+  const from=microDate(td(),-((new Date().getDay()+6)%7));
+  const days=Array.from({length:7},()=>({
+    md:"",nature:"–",place:"",time:"",pre:"",magnitude:"–",volume:"",theory:"",tasks:"",docId:null
+  }));
+  const cycle={id:uid(),themeIds:[],mc:1,name:"Тренировочный микроцикл",
+    age:S.club.ages.includes("U12")?"U12":S.club.ages[0]||"Все возрасты",
+    weekNo:1,from,amplua:"",goals:GC.map(c=>({t:"",c})),days,notes:"",upd:Date.now()};
+  redate(cycle);
+  return cycle;
+}
 function newMeso(){var d=new Date(),f=new Date(d.getFullYear(),d.getMonth(),1),t=new Date(d.getFullYear(),d.getMonth()+1,0),w=[],i;
 for(i=0;i<4;i++)w.push({name:"Неделя "+(i+1),focus:"",load:"Средняя",microId:null});
 return{id:uid(),themeIds:[],name:MON[f.getMonth()]+" · мезоцикл",age:"U12",from:iso(f),to:iso(t),goals:"",notes:"",weeks:w,upd:Date.now()}}
@@ -35,13 +47,20 @@ if(!Array.isArray(m.goals)||typeof m.goals[0]=="string")m.goals=[0,1,2,3].map(fu
 d.wd=WD[i%7];d.nature=d.load&&d.load!="–"?"Развивающий":"–";d.magnitude=d.load||"–";
 d.tasks=d.focus||"–";d.place=d.place||"–";d.time=d.time||"–";d.pre=d.pre||"–";d.volume=d.volume||"–";d.theory=d.theory||"–"}})}
 m.goals=m.goals||[];while(m.goals.length<4)m.goals.push({t:"",c:GC[m.goals.length]});
-m.days=m.days||[];m.days.forEach(function(d,i){d.wd=WD[i%7];
-if(!d.date){var f=new Date(m.from);f.setDate(f.getDate()+i);d.date=iso(f)}});
+m.days=m.days||[];
+m.days.forEach(function(day,i){
+  if(!day.date && m.from)day.date=microDate(m.from,i);
+  day.wd=microWeekday(day.date) || WD[i%7];
+});
 return m}
-function redate(m){var f=new Date(m.from);
-if(!Number.isFinite(f.getTime()))return;
-m.days.forEach(function(d,i){var x=new Date(f);x.setDate(f.getDate()+i);d.date=iso(x)});
-var t=new Date(f);t.setDate(f.getDate()+m.days.length-1);m.to=iso(t)}
+function redate(m){
+  if(!m.from)return;
+  m.days.forEach((day,i)=>{
+    day.date=microDate(m.from,i);
+    day.wd=microWeekday(day.date);
+  });
+  m.to=microDate(m.from,m.days.length-1);
+}
 
 /* Ссылки хранятся на стороне дня и недели. Даты и названия могут
    повторяться, поэтому не пытаемся угадать утраченные ID. */
@@ -143,16 +162,35 @@ function mclose(){$("#modal").innerHTML=""}
 function conf(t,x,y,f){U.cf=f;modal("<h3>"+es(t)+'</h3><p class="ms">'+es(x)+'</p><div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn dg" data-a="cfyes">'+es(y)+"</button></div>")}
 
 /* ---------- АВТОСОХРАНЕНИЕ ---------- */
-function autos(){var e=$("#sv");if(e){e.classList.add("sv");e.innerHTML="<i></i>Сохранение…"}clearTimeout(U.tm);
-U.tm=setTimeout(function(){var r=rt(),o=r.p=="doc"?doc():r.p=="miedit"?S.micro.filter(function(x){return x.id==r.id})[0]:r.p=="meedit"?S.meso.filter(function(x){return x.id==r.id})[0]:null;
-if(o)o.upd=Date.now();
-var timer=U.tm;
-save().then(function(ok){
-  if(e && timer===U.tm){
-    e.classList.remove("sv");
-    e.innerHTML="<i></i>"+(ok?"Сохранено "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"Не сохранено");
+function autos(){
+  const indicator=$("#sv"),r=rt();
+  const records={doc:S.docs,miedit:S.micro,meedit:S.meso};
+  const item=records[r.p]?.find(x=>x.id===r.id);
+  if(item)item.upd=Date.now();
+  if(indicator){
+    indicator.classList.add("sv");
+    indicator.innerHTML="<i></i>Сохранение…";
   }
-})},450)}
+  clearTimeout(U.tm);
+  U.tm=setTimeout(async ()=>{
+    const timer=U.tm;
+    const ok=await save();
+    if(timer!==U.tm)return;
+    U.tm=null;
+    if(indicator){
+      indicator.classList.remove("sv");
+      indicator.innerHTML="<i></i>"+(ok?"Сохранено "+new Date().toLocaleTimeString("ru-RU",{hour:"2-digit",minute:"2-digit"}):"Не сохранено");
+    }
+  },450);
+}
+
+// При быстром возврате в список сохраняем последний ввод до открытия другого плана.
+addEventListener("hashchange",()=>{
+  if(!U.tm)return;
+  clearTimeout(U.tm);
+  U.tm=null;
+  save();
+});
 
 /* ---------- ПОЛЯ БЛАНКА ---------- */
 var PR=false,MP=false;

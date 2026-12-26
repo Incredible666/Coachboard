@@ -29,8 +29,9 @@ return '<button class="chip'+(U.month==i?" on":"")+'" data-a="am" data-m="'+i+'"
 /* ---------- ПЕРЕКЛЮЧАТЕЛЬ РАЗДЕЛОВ ---------- */
 function sect(active){var it=[["docs","board","Тренировки","Конспекты занятий по дням",S.docs.length],
 ["micro","clock","Микроциклы","Неделя · MD-дни · связь с тренировками",S.micro.length],
-["meso","lib","Мезоциклы","Блок из 3–6 недель · цели и нагрузки",S.meso.length]];
-return '<div class="g g3" style="margin:16px 0">'+it.map(function(s,i){var on=active==s[0];
+["meso","lib","Мезоциклы","Блок из 3–6 недель · цели и нагрузки",S.meso.length],
+["annual","calendar","Годовые планы","Год, возраст, цели и темы",S.annual.length]];
+return '<div class="g section-links" style="margin:16px 0">'+it.map(function(s,i){var on=active==s[0];
 return '<a class="card pc rv" href="#'+s[0]+'" style="--d:'+(i*.05)+"s;"+(on?"border-color:var(--li);box-shadow:var(--gl)":"")+'">'+
 '<div style="display:flex;align-items:center;gap:11px"><span style="width:40px;height:40px;border-radius:12px;background:'+(on?"var(--gp)":"var(--s3)")+";display:grid;place-items:center;color:"+(on?"#08150f":"var(--li)")+';flex:none">'+ic(s[1],"i l")+"</span>"+
 '<span style="flex:1"><b class="d" style="font-size:16px;display:block">'+s[2]+'</b><span style="font-size:12px;color:var(--mu)">'+s[3]+"</span></span></div>"+
@@ -71,16 +72,16 @@ return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.3)+'s"><div cla
 '<div class="mt"><span>'+ic("users","i s")+es(m.age)+"</span><span>"+ic("board","i s")+lk+" конспектов</span><span>"+ic("alert","i s")+gm+" игр</span><span>"+ic("clock","i s")+of+" выходных</span></div>"+
 '<div class="sc">'+m.days.map(function(d){
 return '<span class="tg" style="'+(d.magnitude=="Игра"?"color:var(--re);border-color:color-mix(in srgb,var(--re) 45%,transparent)":d.magnitude=="Выходной"?"color:var(--te);border-color:color-mix(in srgb,var(--te) 45%,transparent)":d.docId?"color:var(--li);border-color:var(--li)":"")+'">'+d.wd+" "+es(d.md)+"</span>"}).join("")+"</div>"+
-'<div style="font-size:12px;color:var(--mu)">'+es((m.goals[0]&&m.goals[0].t)||"Цели не заданы")+"</div>"+
-'<div class="ca"><a class="btn sm" href="#miedit/'+m.id+'">'+ic("edit","i s")+'Открыть бланк</a><button class="btn sm" data-a="micprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" data-a="micdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="micdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
-:'<div class="empty rv">'+ic("clock","i x")+'<b>В этом периоде микроциклов нет</b><span>Создайте недельный бланк по шаблону.</span><button class="btn p" data-a="micnew">'+ic("plus","i s")+"Новый микроцикл</button></div>")}
+'<div style="font-size:12px;color:var(--mu)">'+es((m.goals[0]&&m.goals[0].t)||"Цели не заданы")+"</div>"+TopicUI.summary(m)+
+'<div class="ca"><a class="btn sm" href="#miedit/'+m.id+'">'+ic("edit","i s")+'Редактировать</a><button class="btn sm" data-a="micprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" data-a="micdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="micdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
+:'<div class="empty rv">'+ic("clock","i x")+'<b>В этом периоде микроциклов нет</b><span>Выберите дату и темы нового микроцикла.</span><button class="btn p" data-a="micnew">'+ic("plus","i s")+"Новый микроцикл</button></div>")}
 function vMicroEdit(m){mcNorm(m);
-return '<div class="dt"><a class="btn sm gh" href="#micro">'+ic("lf","i s")+'К микроциклам</a><b class="d" style="font-size:15px">'+es(m.name)+" · №"+m.weekNo+'</b><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span>'+
+return '<div class="dt"><a class="btn sm gh" href="#micro">'+ic("lf","i s")+'К микроциклам</a><b class="d" id="microTitle" style="font-size:15px">'+es(m.name)+" · №"+m.weekNo+'</b><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span>'+
 '<button class="btn sm" data-a="mcfill" data-id="'+m.id+'">'+ic("dl","i s")+'Заполнить из конспектов</button><button class="btn sm p" data-a="micprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm dg" data-a="micdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div>"+
 '<div class="pn rv" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">'+
 '<div class="f" style="min-width:200px;flex:1"><label>Название</label><input class="in" data-b="mi|'+m.id+'|name" value="'+es(m.name)+'"></div>'+
-'<div class="f" style="width:110px"><label>Возраст</label><select class="in" data-b="mi|'+m.id+'|age">'+S.club.ages.map(function(a){return "<option"+(m.age==a?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div>"+
-'<div class="f" style="width:158px"><label>Понедельник недели</label><input class="in" type="date" data-b="mf|'+m.id+'" value="'+m.from+'"></div>'+
+'<div class="f" style="width:110px"><label>Возраст</label><select class="in" data-b="mi|'+m.id+'|age">'+Planning.ageOptions(m.age)+"</select></div>"+
+'<div class="f" style="width:158px"><label>Дата начала</label><input class="in" type="date" data-b="mf|'+m.id+'" value="'+m.from+'"></div>'+
 '<div class="f" style="width:100px"><label>Неделя №</label><input class="in" type="number" min="1" data-b="mi|'+m.id+'|weekNo" value="'+m.weekNo+'"></div>'+
 '<button class="btn sm" data-a="mcshift" data-id="'+m.id+'" data-v="-7">'+ic("lf","i s")+'Неделя</button><button class="btn sm" data-a="mcshift" data-id="'+m.id+'" data-v="7">Неделя'+ic("rr","i s")+"</button></div>"+
 TopicUI.panel('micro',m)+'<div class="mcw rv">'+sheet(m)+"</div>"}
@@ -158,7 +159,7 @@ if(r.p=="docs")v.innerHTML=vDocs();
 else if(r.p=="club")v.innerHTML=vClub();
 else if(r.p=="lib")v.innerHTML=vLib();
 else if(r.p=="set")v.innerHTML=vSet();
-else if(r.p=="annual")v.innerHTML=TopicUI.annual();
+else if(r.p=="annual")v.innerHTML=Planning.annual();
 else if(r.p=="micro")v.innerHTML=vMicro();
 else if(r.p=="meso")v.innerHTML=vMeso();
 else if(r.p=="miedit"){m=S.micro.filter(function(x){return x.id==r.id})[0];if(!m){location.hash="#micro";return}v.innerHTML=vMicroEdit(m)}

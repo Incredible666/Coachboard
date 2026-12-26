@@ -18,10 +18,18 @@ var TopicUI=(()=>{
     for(const [key,title] of Object.entries(kinds)){
       const note=d.prepTasks[key] || "";
       if(PR && !groups[key] && !note)continue;
-      html+='<label class="prep-line"><b>'+title+'</b>'+
+      if(PR){
+        html+='<div class="prep-line"><b>'+title+'</b><span>'+es(groups[key])+'</span>'+
+          (note && groups[key]?" — ":"")+es(note)+'</div>';
+        continue;
+      }
+      html+='<div class="prep-line"><b>'+title+'</b>'+
+        '<button type="button" class="prep-pick" data-a="taskTopics" data-id="'+d.id+'" data-kind="'+key+
+        '" aria-label="'+title+' подготовка — выбрать темы">'+ic(groups[key]?"edit":"plus","i s")+
+        (groups[key]?"Изменить темы":"Выбрать темы")+'</button>'+
         (groups[key]?'<span>'+es(groups[key])+'</span>':"")+
-        (PR?(note && groups[key]?" — ":"")+es(note):'<input class="fi l" data-b="s|prepTasks.'+key+'" aria-label="'+title+
-          ' задача" placeholder="'+(groups[key]?"Уточнить задачу":"Задача")+'" value="'+es(note)+'">')+'</label>';
+        '<input class="fi l" data-b="s|prepTasks.'+key+'" aria-label="'+title+
+        ' задача" placeholder="'+(groups[key]?"Уточнить задачу":"Ввести задачу")+'" value="'+es(note)+'"></div>';
     }
     // Свободные задачи из прежних бланков не относим к виду подготовки без решения тренера.
     if(!PR)html+='<details class="free-tasks"'+(d.tasks.some(Boolean)?" open":"")+'><summary>Общие задачи</summary>';
@@ -33,51 +41,16 @@ var TopicUI=(()=>{
     return html+(PR?"":"</details>");
   }
 
+  function panelTitle(list){
+    return labels[list==="draft" && U.draft.topicList ? U.draft.topicList : list];
+  }
+
   function panel(list,record){
     const count=record.themeIds.length;
-    return '<section class="topic-panel"><div class="topic-head"><strong>'+ic("mark","i s")+labels[list]+
+    return '<section class="topic-panel"><div class="topic-head"><strong>'+ic("mark","i s")+panelTitle(list)+
       (count?' <span class="tg">'+count+'</span>':"")+'</strong>'+
-      '<button class="btn sm" data-a="topics" data-list="'+list+'" data-id="'+(record.id||"")+'">'+
+      '<button type="button" class="btn sm" data-a="topics" data-list="'+list+'" data-id="'+(record.id||"")+'">'+
       ic(count?"edit":"plus","i s")+(count?"Изменить темы":"Выбрать темы")+'</button></div>'+summary(record)+'</section>';
-  }
-
-  function annual(){
-    const year=new Date().getFullYear();
-    const ages=S.club.ages.length?S.club.ages:["Все возрасты"];
-    return '<div class="vh"><div><div class="ab"></div><h2>Годовой план</h2>'+
-      '<div class="sub">Темы подготовки по годам и возрастным группам</div></div></div>'+
-      '<div class="pn annual-new"><div class="f"><label for="planYear">Год</label>'+
-      '<input class="in" type="number" id="planYear" min="1000" max="9999" required value="'+year+'"></div>'+
-      '<div class="f"><label for="planAge">Возраст</label><select class="in" id="planAge">'+
-      ages.map(a=>option(a,a,"U12")).join("")+'</select></div>'+
-      '<button class="btn p" data-a="annualAdd">'+ic("plus","i s")+'Создать план</button></div>'+
-      (S.annual.length?S.annual.slice().sort((a,b)=>b.year-a.year).map(p=>
-        '<article class="pn"><div class="topic-head"><h3>'+p.year+' · '+es(p.age)+'</h3>'+
-        '<button class="ib dg" data-a="annualDel" data-id="'+p.id+'" aria-label="Удалить годовой план">'+
-        ic("trash","i s")+'</button></div>'+panel("annual",p)+'</article>').join(""):
-        '<div class="empty">'+ic("calendar","i x")+'<b>Добавьте первый годовой план</b>Выберите год и возраст группы.</div>');
-  }
-
-  function addPlan(){
-    if(!$("#planYear").reportValidity())return;
-    const age=$("#planAge").value,year=Number($("#planYear").value);
-    const old=S.annual.find(a=>a.year===year && a.age===age);
-    if(old){open("annual",old.id);return}
-    const plan={id:uid(),year,age,themeIds:[],upd:Date.now()};
-    S.annual.unshift(plan);
-    save();render(1);
-    open("annual",plan.id);
-  }
-
-  function removePlan(id){
-    const plan=S.annual.find(p=>p.id===id);
-    conf("Удалить годовой план?",plan.year+" · "+plan.age+". Темы в справочнике сохранятся.","Удалить",()=>{
-      const i=S.annual.indexOf(plan);
-      if(i<0)return;
-      S.annual.splice(i,1);
-      save();render(1);
-      undot("План удалён",()=>S.annual.splice(i,0,plan));
-    });
   }
 
   // Нумерация зон одинакова при атаке и обороне.
@@ -101,19 +74,19 @@ var TopicUI=(()=>{
       (flank?arrow(40)+arrow(140):arrow(90))+'</svg>';
   }
 
-  function open(list,id){
+  function open(list,id,initialKind){
     const source=S,manage=list==="catalog";
     const target=manage?null:list==="draft"?U.draft:S[list].find(r=>r.id===id);
     const items=S.club.themes.slice(),map=Themes.index(items);
     const picked=new Set(target?.themeIds || []);
-    const first=map.get([...picked][0]);
-    let kind=first?.kind || "tactical", category=kind==="tactical"?"attack":"", ball="",filters={};
+    const first=[...picked].map(id=>map.get(id)).find(t=>!initialKind || t.kind===initialKind);
+    let kind=initialKind || first?.kind || "tactical", category=kind==="tactical"?"attack":"", ball="",filters={};
     function root(t){while(t.parentId)t=map.get(t.parentId);return t}
     if(first){
       category=root(first).id;
       filters={...facets.get(first.id)};
     }
-    dialog.innerHTML='<div class="topic-head"><h2 id="topicTitle">'+labels[list]+'</h2>'+
+    dialog.innerHTML='<div class="topic-head"><h2 id="topicTitle">'+panelTitle(list)+'</h2>'+
       '<button class="ib" data-cmd="cancel" aria-label="Закрыть">'+ic("x")+'</button></div>'+
       '<div class="topic-search"><div class="sr">'+ic("search")+
       '<input class="in" type="search" id="topicSearch" placeholder="Поиск по всем темам" aria-label="Поиск по всем темам"></div>'+
@@ -311,5 +284,5 @@ var TopicUI=(()=>{
     dialog.replaceChildren();
   };
   window.addEventListener("hashchange",()=>{if(dialog.open)dialog.close()});
-  return {panel,open,summary,taskFields,annual,addPlan,removePlan};
+  return {panel,open,summary,taskFields};
 })();
