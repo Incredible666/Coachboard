@@ -74,7 +74,7 @@ return c}
 function sDoc(r){if(!r||!Array.isArray(r.cards))return null;
 var d=cl(r);d.id=uid();d.cards=r.cards.map(sCard);
 d.roster=(Array.isArray(r.roster)?r.roster:[]).map(function(x){return{pid:String(x.pid||uid()),name:String(x.name||""),gk:!!x.gk,was:!!x.was,not:!!x.not,grp:!!x.grp,reh:!!x.reh,inj:!!x.inj,ill:!!x.ill,ivn:String(x.ivn||""),subj:String(x.subj||""),t1:!!x.t1,t2:!!x.t2}});
-d.tasks=(Array.isArray(r.tasks)?r.tasks:[]).slice(0,4).map(String);while(d.tasks.length<4)d.tasks.push("");
+d.tasks=(Array.isArray(r.tasks)?r.tasks:[]).map(String);
 d.an=Object.assign({struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:"",out:""},r.an||{});
 d.date=/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:td();d.upd=Date.now();
 return d}

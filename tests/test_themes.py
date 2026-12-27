@@ -8,19 +8,111 @@ class TrainingThemes(BrowserCase):
         self.page.evaluate(f"location.hash='#{route}/'+S.{collection}[0].id")
         self.page.click(f'[data-list="{collection}"]')
 
+    def folder(self, *keys):
+        for key in keys:
+            self.page.click(f'.topic-folder[data-key="{key}"]')
+
+    def root(self):
+        self.page.click('.topic-trail [data-key=""]')
+
     def apply(self):
         self.page.click('[data-cmd=apply]')
         self.page.wait_for_selector("#themePicker", state="hidden")
 
+    def test_drill_down_and_custom_subfolder(self):
+        p = self.page
+        self.edit()
+        p.click('#topicKinds [data-key=technical]')
+        names = p.locator('#topicResults .topic-name')
+        self.assertEqual(names.all_text_contents(), ["Ведение", "Удары"])
+        self.folder("dribbling")
+        self.assertEqual(names.all_text_contents(), ["Ведение мяча", "Финты"])
+        self.folder("dribbling-ball")
+        self.assertEqual(names.count(), 4)
+        self.assertIn("подошвой", names.all_text_contents())
+        p.click('.topic-trail [data-key=dribbling]')
+        p.click('[data-cmd=child][data-key=dribbling-feints]')
+        p.fill('#topicName', "Переступание")
+        p.click('#topicCreate [type=submit]')
+        self.assertEqual(names.all_text_contents(), ["Переступание"])
+        self.root()
+        self.assertEqual(names.all_text_contents(), ["Ведение", "Удары"])
+        self.folder("dribbling", "dribbling-feints")
+        self.assertTrue(p.is_checked("#topicResults input"))
+        self.apply()
+        self.reload()
+        p.click('.prep-pick[data-kind=technical]')
+        self.assertEqual(names.all_text_contents(), ["Переступание"])
+        self.assertIn("Финты", p.inner_text('.topic-trail'))
+
+    def test_fill_edit_replace_and_clear_in_form(self):
+        p = self.page
+        p.click("#newBtn")
+        p.click("#draftThemes [data-kind=theory]")
+        p.click('[data-cmd=child][data-key=principles]')
+        p.fill('#topicName', "Позиция")
+        p.click('#topicCreate [type=submit]')
+        self.apply()
+        self.assertEqual(p.input_value('[data-b="draft|theory"]'), "Принципы игры · Позиция")
+        p.click("#draftThemes [data-kind=physical]")
+        p.check('input[value=speed]')
+        self.apply()
+        self.assertEqual(p.input_value('[data-b="draft|physical"]'), "Быстрота")
+        p.click('[data-a=dcreate]')
+        field = '[data-b="s|prepTasks.physical"]'
+        p.fill(field, "Быстрота — 10 м")
+        p.click('.prep-pick[data-kind=physical]')
+        p.uncheck('input[value=speed]')
+        p.check('input[value=strength]')
+        self.apply()
+        self.reload()
+        self.assertEqual(p.input_value(field), "Сила — 10 м")
+        self.assertEqual(p.input_value('[data-b="s|prepTasks.theory"]'), "Принципы игры · Позиция")
+        p.fill(field, "")
+        p.wait_for_function("document.querySelector('#sv').textContent.startsWith('Сохранено ')")
+        self.reload()
+        self.assertEqual(p.input_value(field), "")
+        self.assertEqual(len(p.evaluate("doc().themeIds")), 1)
+        p.click('.prep-pick[data-kind=theory]')
+        self.root()
+        self.assertEqual(p.locator('#topicResults .topic-name').all_text_contents(), ["Принципы игры"])
+        self.folder("principles")
+        self.assertEqual(p.locator('#topicResults .topic-name').all_text_contents(), ["Позиция"])
+
+    def test_upgrade_v07_preserves_notes_and_optional_transfer(self):
+        p = self.page
+        data = self.state()
+        d = data["docs"][0]
+        d.pop("taskFormat", None)
+        d["prepTasks"] = {"physical": "Ускорение до мяча"}
+        d["themeIds"] = ["speed"]
+        d["tasks"] = ["Выход из обороны", "Отбор мяча"]
+        p.evaluate('s=>dbPut(ST_MAIN,"S",s)', data)
+        self.reload()
+        p.evaluate("location.hash='#doc/'+S.docs[0].id")
+        physical = '[data-b="s|prepTasks.physical"]'
+        self.assertEqual(p.input_value(physical), "Быстрота — Ускорение до мяча")
+        p.click('[data-a=transferTasks]')
+        p.select_option('#transferTasks select', 'tactical')
+        p.click('#transferTasks [type=submit]')
+        p.wait_for_selector('#transferTasks', state='hidden')
+        self.reload()
+        self.assertEqual(p.input_value(physical), "Быстрота — Ускорение до мяча")
+        self.assertEqual(p.input_value('[data-b="s|prepTasks.tactical"]'), "Выход из обороны")
+        self.assertEqual(p.evaluate("doc().tasks"), ["", "Отбор мяча"])
+        self.assertEqual(p.locator('.prep-line').count(), 5)
+
     def test_tactical_constraints_and_possession(self):
         p = self.page
         self.edit()
+        self.folder("attack")
         self.assertIn("Продвижение атаки из зоны 1 в зону 2 по центру", p.inner_text("#topicResults"))
         p.check("#topicResults input")
         for group, action, zone, flag in (
                 ("attack", "Завершение атаки", "в зоне 3", "М+"),
                 ("defence", "Противодействие завершению", "в зоне 1", "М-")):
-            p.select_option("#topicCategory", group)
+            self.root()
+            self.folder(group)
             p.select_option("[data-filter=action]", action)
             self.assertTrue(p.is_disabled("[data-filter=zone]"))
             self.assertEqual(p.input_value("[data-filter=zone]"), zone)
@@ -32,7 +124,7 @@ class TrainingThemes(BrowserCase):
             self.assertIn("быстрая атака", p.inner_text(".topic-name"))
         self.apply()
         self.reload()
-        topics = p.inner_text(".topic-summary")
+        topics = p.input_value('[data-b="s|prepTasks.tactical"]')
         self.assertIn("Завершение атаки в зоне 3 по флангу", topics)
         self.assertNotIn("М+", topics)
         self.assertNotIn("М-", topics)
@@ -46,42 +138,58 @@ class TrainingThemes(BrowserCase):
         p = self.page
         self.edit()
         for direction in ("ao", "oa"):
-            p.select_option("#topicCategory", direction)
+            self.folder(direction)
             p.select_option("[data-filter=zone]", "в зоне 2")
             p.select_option("[data-filter=action]", "Контратака")
             self.assertEqual(p.locator("#topicResults .possession").all_text_contents(), ["М+", "М-"])
+            self.root()
         p.click('[data-cmd=ball][data-key="М-"]')
         p.fill("#topicSearch", "контрпрессинг зоне 3")
         self.assertEqual(p.locator("#topicResults .possession").all_text_contents(), ["М-", "М-"])
         p.click('[data-cmd=ball][data-key=""]')
         p.fill("#topicSearch", "")
         for group in ["set-attack", "set-defence"]:
-            p.select_option("#topicCategory", group)
+            self.folder(group)
             rows = p.inner_text("#topicResults")
-            for part in ["правый фланг", "левый фланг", "Штрафные вблизи с фланга",
-                         "Штрафные далеко по центру", "1 нападающий", "2 нападающих",
-                         "3 нападающих", "1х1", "Пенальти", "Начало с центра поля", "Ауты в зоне 2"]:
+            for part in ["Угловые", "Штрафные вблизи", "Начало атаки от ворот",
+                         "Пенальти", "Начало с центра поля", "Ауты"]:
                 self.assertIn(part, rows)
+            self.assertNotIn("правый фланг", rows)
+            for sub, labels in {
+                "corner": ["правый фланг", "левый фланг"],
+                "near": ["с фланга", "по центру"],
+                "far": ["с фланга", "по центру"],
+                "goal": ["1 нападающий", "2 нападающих", "3 нападающих", "1х1"],
+                "out": ["в зоне 1", "в зоне 2", "в зоне 3"]
+            }.items():
+                self.folder(group+"-"+sub)
+                for label in labels:
+                    self.assertIn(label, p.inner_text("#topicResults"))
+                p.click(f'.topic-trail [data-key="{group}"]')
+            self.root()
 
     def test_custom_branch_shared_by_all_plans_and_backup(self):
         p = self.page
         p.set_viewport_size({"width": 390, "height": 844})
         p.click("#newBtn")
-        p.fill("#n1", "Игра в одно касание")
+        self.assertNotIn("Общая задача", p.inner_text("#modal"))
+        p.fill('[data-b="draft|tactical"]', "Игра в одно касание")
         p.click('[data-list="draft"]')
         p.click('[data-key="technical"]')
-        p.click('[data-key="dribbling-feints"]')
+        self.folder("dribbling")
+        p.click('[data-cmd=child][data-key="dribbling-feints"]')
         p.fill("#topicName", "  Финт   Зидана ")
         p.click("#topicCreate [type=submit]")
         self.assertIn("Финт Зидана", p.inner_text("#topicChosen"))
         self.assertTrue(p.evaluate("themePicker.scrollWidth <= themePicker.clientWidth"))
         self.apply()
+        self.assertIn("Финт Зидана", p.input_value('[data-b="draft|technical"]'))
         p.click("[data-a=dcreate]")
         p.wait_for_selector(".fp")
         p.fill('[data-b="s|prepTasks.technical"]', "Выполнить в обе стороны")
         p.wait_for_function("document.querySelector('#sv').textContent.startsWith('Сохранено ')")
         doc = self.state()["docs"][0]
-        self.assertEqual(doc["tasks"][0], "Игра в одно касание")
+        self.assertEqual(doc["prepTasks"]["tactical"], "Игра в одно касание")
         self.assertEqual(len(doc["themeIds"]), 1)
         custom_id = doc["themeIds"][0]
         p.set_viewport_size({"width": 1280, "height": 820})
@@ -166,7 +274,7 @@ class TrainingThemes(BrowserCase):
         p.click("[data-cmd=new]")
         p.fill("#topicName", "Анализ соперника")
         p.click("#topicCreate [type=submit]")
-        p.click("#topicResults [data-cmd=child]")
+        p.locator("#topicResults [data-cmd=child]").last.click()
         p.fill("#topicName", "Разбор матча")
         p.click("#topicCreate [type=submit]")
         self.apply()
@@ -208,6 +316,10 @@ class TrainingThemes(BrowserCase):
         for kind, topic in [("technical", "kicks-control-chest"), ("tactical","attack-move-12-center-any"),
                             ("physical","strength"), ("mental","leadership"), ("theory","principles")]:
             p.click(f'[data-key="{kind}"]')
+            if kind == "technical":
+                self.folder("kicks", "kicks-control")
+            if kind == "tactical":
+                self.folder("attack")
             p.check(f'input[value="{topic}"]')
         self.apply()
         self.assertEqual(p.locator('[data-b^="s|prepTasks."]').count(), 5)
@@ -216,6 +328,8 @@ class TrainingThemes(BrowserCase):
         text = popup.value.inner_text(".fp")
         for topic in ["Остановка мяча грудью", "Продвижение атаки", "Сила", "Лидерство", "Принципы игры"]:
             self.assertIn(topic, text)
+        self.assertNotIn("Общая 1", text)
+        self.assertEqual(text.count("Остановка мяча грудью"), 1)
         self.assertNotIn("М+", text)
         popup.value.close()
 

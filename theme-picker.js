@@ -12,33 +12,76 @@ var TopicUI=(()=>{
       text?'<div><b>'+kinds[k]+'</b> · '+es(text)+'</div>':"").join("")+'</div>';
   }
 
-  function taskFields(d){
+  function pickLabel(selected){
+    return selected?ic("edit","i s")+"Изменить темы":ic("plus","i s")+"Выбрать темы";
+  }
+
+  function editTask(field,record,kind){
+    record.prepTasks[kind]=field.value;
+    if(field.value.trim() || !record.themeIds.length)return;
+    const map=Themes.index(S.club.themes);
+    const ids=record.themeIds.filter(id=>map.get(id).kind!==kind);
+    if(ids.length===record.themeIds.length)return;
+    record.themeIds=ids;
+    field.parentElement.querySelector(".prep-pick").innerHTML=pickLabel(false);
+    const button=$(record===U.draft?'#draftThemes [data-a=topics]':'[data-list=docs]');
+    const count=button.parentElement.querySelector(".tg");
+    if(ids.length)count.textContent=ids.length;
+    else{
+      count.remove();
+      button.innerHTML=pickLabel(false);
+    }
+  }
+
+  function taskFields(d,draft=false){
     const groups=Themes.grouped(d);
     let html="";
     for(const [key,title] of Object.entries(kinds)){
-      const note=d.prepTasks[key] || "";
-      if(PR && !groups[key] && !note)continue;
+      const text=d.prepTasks[key] || "";
       if(PR){
-        html+='<div class="prep-line"><b>'+title+'</b><span>'+es(groups[key])+'</span>'+
-          (note && groups[key]?" — ":"")+es(note)+'</div>';
+        if(text)html+='<div class="prep-line"><b>'+title+'</b><span>'+es(text)+'</span></div>';
         continue;
       }
+      const binding=draft?"draft|"+key:"s|prepTasks."+key;
       html+='<div class="prep-line"><b>'+title+'</b>'+
-        '<button type="button" class="prep-pick" data-a="taskTopics" data-id="'+d.id+'" data-kind="'+key+
-        '" aria-label="'+title+' подготовка — выбрать темы">'+ic(groups[key]?"edit":"plus","i s")+
-        (groups[key]?"Изменить темы":"Выбрать темы")+'</button>'+
-        (groups[key]?'<span>'+es(groups[key])+'</span>':"")+
-        '<input class="fi l" data-b="s|prepTasks.'+key+'" aria-label="'+title+
-        ' задача" placeholder="'+(groups[key]?"Уточнить задачу":"Ввести задачу")+'" value="'+es(note)+'"></div>';
+        '<textarea class="fi l" rows="1" data-b="'+binding+'" aria-label="'+title+
+        ' задача" placeholder="Ввести задачу">'+es(text)+'</textarea>'+
+        '<button type="button" class="prep-pick" data-a="taskTopics" data-id="'+(d.id||"")+'" data-kind="'+key+
+        '" aria-label="'+title+' подготовка — выбрать темы">'+pickLabel(groups[key])+'</button></div>';
     }
-    // Свободные задачи из прежних бланков не относим к виду подготовки без решения тренера.
-    if(!PR)html+='<details class="free-tasks"'+(d.tasks.some(Boolean)?" open":"")+'><summary>Общие задачи</summary>';
-    d.tasks.forEach((text,i)=>{
-      if(text || !PR){
-        html+='<div class="prep-line"><b>Общая '+(i+1)+'</b>'+F(text,"s|task"+i,0,0,1)+'</div>';
+    return html;
+  }
+
+  // Только тренер знает, к какому виду подготовки относилась свободная запись.
+  function transferTasks(d){
+    const choices=option("","Оставить на потом","")+Object.entries(kinds).map(([k,title])=>option(k,title)).join("");
+    modal('<form id="transferTasks"><h3>Перенести задачи в бланк</h3>'+
+      '<p class="ms">Выберите вид подготовки для каждой записи. Текст добавится к уже заполненной задаче.</p>'+
+      d.tasks.map((text,i)=>text.trim()?'<label>'+es(text)+'<select class="in" data-index="'+i+'">'+choices+'</select></label>':"").join("")+
+      '<div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button>'+
+      '<button class="btn p" type="submit">Перенести</button></div></form>');
+    const form=$("#transferTasks");
+    form.onsubmit=async event=>{
+      event.preventDefault();
+      if(form.inert || doc()!==d)return;
+      const prepTasks={...d.prepTasks},tasks=d.tasks.slice();
+      for(const field of form.querySelectorAll("select")){
+        if(!field.value)continue;
+        const i=field.dataset.index;
+        prepTasks[field.value]=[prepTasks[field.value],tasks[i]].filter(Boolean).join("; ");
+        tasks[i]="";
       }
-    });
-    return html+(PR?"":"</details>");
+      const changes={prepTasks,tasks,upd:Date.now()};
+      form.inert=true;
+      const ok=await persistNow({...S,docs:S.docs.map(item=>item===d?{...d,...changes}:item),updAll:changes.upd});
+      form.inert=false;
+      if(!ok || doc()!==d)return;
+      Object.assign(d,changes);
+      S.updAll=changes.upd;
+      if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
+      mclose();
+      render(1);
+    };
   }
 
   function panelTitle(list){
@@ -47,10 +90,14 @@ var TopicUI=(()=>{
 
   function panel(list,record){
     const count=record.themeIds.length;
-    return '<section class="topic-panel"><div class="topic-head"><strong>'+ic("mark","i s")+panelTitle(list)+
+    const draft=list==="draft" && record.topicList==="docs";
+    const pending=list==="docs" && record.tasks.filter(t=>t.trim()).length;
+    return '<section class="topic-panel"><div class="topic-head"><strong>'+ic("mark","i s")+(draft?"Задачи ТЗ":panelTitle(list))+
       (count?' <span class="tg">'+count+'</span>':"")+'</strong>'+
+      (pending?'<button class="btn sm gh" data-a="transferTasks">Перенести прежние задачи ('+pending+')</button>':"")+
       '<button type="button" class="btn sm" data-a="topics" data-list="'+list+'" data-id="'+(record.id||"")+'">'+
-      ic(count?"edit":"plus","i s")+(count?"Изменить темы":"Выбрать темы")+'</button></div>'+summary(record)+'</section>';
+      pickLabel(count)+'</button></div>'+
+      (draft?taskFields(record,true):list==="docs"?"":summary(record))+'</section>';
   }
 
   // Нумерация зон одинакова при атаке и обороне.
@@ -80,11 +127,19 @@ var TopicUI=(()=>{
     const items=S.club.themes.slice(),map=Themes.index(items);
     const picked=new Set(target?.themeIds || []);
     const first=[...picked].map(id=>map.get(id)).find(t=>!initialKind || t.kind===initialKind);
-    let kind=initialKind || first?.kind || "tactical", category=kind==="tactical"?"attack":"", ball="",filters={};
-    function root(t){while(t.parentId)t=map.get(t.parentId);return t}
-    if(first){
-      category=root(first).id;
-      filters={...facets.get(first.id)};
+    let kind=initialKind || first?.kind || "tactical",folder=first?.parentId || null;
+    let ball="",filters={...facets.get(first?.id)};
+    const children=new Map();
+    function register(t){
+      if(!children.has(t.parentId))children.set(t.parentId,[]);
+      children.get(t.parentId).push(t);
+    }
+    items.forEach(register);
+    function branch(t){
+      return (children.get(t.id) || []).length>0;
+    }
+    function trail(t){
+      return Themes.path(t,map).map(n=>n.name).join(" › ");
     }
     dialog.innerHTML='<div class="topic-head"><h2 id="topicTitle">'+panelTitle(list)+'</h2>'+
       '<button class="ib" data-cmd="cancel" aria-label="Закрыть">'+ic("x")+'</button></div>'+
@@ -112,13 +167,25 @@ var TopicUI=(()=>{
       if(fields.length)controls.insertAdjacentHTML("beforeend",'<div class="topic-fields">'+fields.join("")+'</div>');
       return rows;
     }
-    function row(t,showKind){
-      const selected=picked.has(t.id);
+    function row(t,searching){
       const name=caption(t,map);
-      const label='<span class="topic-name">'+(showKind?'<small>'+kinds[t.kind]+'</small>':"")+es(name)+'</span>'+badge(t.ball);
-      const button=manage?label:'<label><input type="checkbox" class="ck" value="'+t.id+'"'+(selected?" checked":"")+'>'+label+'</label>';
-      return '<div class="topic-row">'+button+(!facets.has(t.id)?
+      const label=searching?'<small>'+es([kinds[t.kind],...Themes.path(t,map).slice(0,-1).map(n=>n.name)].join(" › "))+'</small>':"";
+      const title='<span class="topic-name">'+label+es(t.name)+'</span>';
+      const check=manage?"":'<input type="checkbox" class="ck" value="'+t.id+'" aria-label="Выбрать '+es(name)+'"'+
+        (picked.has(t.id)?" checked":"")+'>';
+      const open=branch(t);
+      const main=open?check+'<button type="button" class="topic-folder" data-cmd="folder" data-key="'+t.id+'">'+
+        ic("folder")+title+badge(t.ball)+ic("chevron","i s")+'</button>':
+        '<label>'+check+title+badge(t.ball)+'</label>';
+      return '<div class="topic-row">'+main+(!facets.has(t.id)?
         '<button class="ib" data-cmd="child" data-key="'+t.id+'" title="Добавить подтему" aria-label="Добавить подтему к '+es(name)+'">'+ic("plus","i s")+'</button>':"")+'</div>';
+    }
+    function breadcrumbs(){
+      const path=folder?Themes.path(map.get(folder),map):[];
+      return '<div class="topic-trail">'+[{id:"",name:"Все темы"},...path].map((node,i)=>
+        i===path.length?'<strong>'+es(node.name)+'</strong>':
+        '<button data-cmd="folder" data-key="'+node.id+'">'+es(node.name)+'</button>'+ic("chevron","i s")
+      ).join("")+'</div>';
     }
     function selection(){
       const chosen=$("#topicChosen");
@@ -142,28 +209,30 @@ var TopicUI=(()=>{
       $("#ballFilter").innerHTML=["","М+","М-"].map(b=>'<button class="chip'+(ball===b?' on':'')+
         '" data-cmd="ball" data-key="'+b+'" aria-pressed="'+(ball===b)+'" title="'+
         (b?b==="М+"?"С мячом":"Без мяча":"Любое владение")+'">'+(b||"Все")+'</button>').join("");
-      const available=items.filter(t=>!ball || t.ball===ball);
-      const roots=items.filter(t=>t.kind===kind && !t.parentId && (!ball || !t.ball || t.ball===ball));
-      controls.innerHTML='<div class="topic-head">'+(query?'<strong>Поиск по справочнику</strong>':
-        '<select id="topicCategory" class="in" aria-label="Категория">'+option("","Все категории",category)+
-        roots.map(t=>option(t.id,t.name,category)).join("")+'</select>')+
-        '<button class="btn sm" data-cmd="new">'+ic("plus","i s")+'Своя тема</button></div>';
+      const current=folder && !query?map.get(folder):null;
+      controls.innerHTML='<div class="topic-head">'+(query?'<strong>Поиск по справочнику</strong>':breadcrumbs())+
+        '<button class="btn sm" data-cmd="new">'+ic("plus","i s")+(current?"Своя подтема":"Своя тема")+'</button></div>';
       let rows;
       if(query){
         const words=query.split(" ");
-        rows=available.filter(t=>{
+        rows=items.filter(t=>{
+          if(ball && t.ball!==ball)return false;
           const text=Themes.searchText(t,map);
           return words.every(w=>text.includes(w));
         });
       }else{
-        rows=available.filter(t=>t.kind===kind && (!category || root(t).id===category));
-        if(category){
-          const variants=controlsFor(rows.filter(t=>facets.has(t.id)));
-          if(variants.length)rows=[...variants,...rows.filter(t=>!facets.has(t.id) && t.id!==category)];
+        // Показываем только ближайший уровень. Фильтр владения оставляет
+        // доступ к папкам, если флаг есть хотя бы у одной из подтем.
+        const visible=new Set();
+        if(ball)for(const t of items){
+          if(t.ball===ball)for(const n of Themes.path(t,map))visible.add(n.id);
         }
+        rows=(children.get(folder) || []).filter(t=>t.kind===kind && (!ball || visible.has(t.id)));
+        const variants=controlsFor(rows.filter(t=>facets.has(t.id)));
+        if(variants.length)rows=[...variants,...rows.filter(t=>!facets.has(t.id))];
       }
       results.innerHTML=rows.map(t=>row(t,!!query)).join("") || '<p class="topic-muted">Тем не найдено</p>';
-      if(!query && ["attack","defence"].includes(category) && rows[0] && facets.has(rows[0].id)){
+      if(!query && ["attack","defence"].includes(folder) && rows[0] && facets.has(rows[0].id)){
         results.insertAdjacentHTML("beforeend",pitch(rows[0]));
       }
       results.scrollTop=0;
@@ -175,7 +244,7 @@ var TopicUI=(()=>{
       const parents=items.filter(t=>t.kind===kind && !facets.has(t.id));
       controls.innerHTML='<form id="topicCreate"><strong>'+kinds[kind]+' подготовка</strong>'+
         '<label>Раздел<select class="in" id="topicParent">'+option("","Новая тема",parent?.id||"")+
-        parents.map(t=>option(t.id,"Подтема · "+caption(t,map),parent?.id)).join("")+'</select></label>'+
+        parents.map(t=>option(t.id,"Подтема · "+trail(t),parent?.id)).join("")+'</select></label>'+
         '<label>Название<input id="topicName" class="in" maxlength="160" required placeholder="Название темы или подтемы"></label>'+
         '<label id="topicFlag">Владение<select class="in" id="customBall">'+
         ["","М+","М-"].map(b=>option(b,b||"Не указано",ball)).join("")+'</select></label>'+
@@ -204,9 +273,9 @@ var TopicUI=(()=>{
           input.focus();
           return;
         }
-        items.push(t);map.set(t.id,t);
+        items.push(t);map.set(t.id,t);register(t);
         if(!manage)picked.add(t.id);
-        category=root(t).id;
+        folder=t.parentId;
         filters={};ball="";search.value="";
         draw();
         results.scrollTop=results.scrollHeight;
@@ -216,7 +285,6 @@ var TopicUI=(()=>{
     search.oninput=draw;
     dialog.onchange=event=>{
       const el=event.target;
-      if(el.id==="topicCategory"){category=el.value;filters={};draw();$("#topicCategory").focus()}
       if(el.dataset.filter){
         filters[el.dataset.filter]=el.value;
         draw();
@@ -232,12 +300,21 @@ var TopicUI=(()=>{
       if(!button)return;
       const {cmd,key}=button.dataset;
       if(cmd==="cancel"){dialog.close();return}
-      if(cmd==="new" || cmd==="child"){create(map.get(key));return}
+      if(cmd==="new"){create(search.value?null:map.get(folder));return}
+      if(cmd==="child"){create(map.get(key));return}
+      if(cmd==="folder"){
+        folder=key || null;
+        if(folder)kind=map.get(folder).kind;
+        search.value="";
+        filters={};
+      }
       if(cmd==="apply"){
         if($("#topicCreate")){$("#topicCreate").requestSubmit();return}
         if(source!==S){dialog.close();toast("Данные обновились. Откройте справочник снова.","err");return}
         const added=items.length!==S.club.themes.length;
-        const changes=target && list!=="draft"?{themeIds:[...picked],upd:Date.now()}:null;
+        const selection=list==="docs" || (list==="draft" && target.topicList==="docs")?
+          Themes.withTopics(target,[...picked],map):{themeIds:[...picked]};
+        const changes=target && list!=="draft"?{...selection,upd:Date.now()}:null;
         if(added || changes){
           // Окно закрывается только после записи. При ошибке черновик доступен для повтора.
           const next={...S,club:{...S.club,themes:items}};
@@ -258,18 +335,20 @@ var TopicUI=(()=>{
         }
         dialog.close();
         if(list==="draft"){
-          target.themeIds=[...picked];
+          Object.assign(target,selection);
           $("#draftThemes").innerHTML=panel(list,target);
         }else render(1);
         return;
       }
       if(cmd==="remove")picked.delete(key);
       if(cmd==="kind"){
-        search.value="";kind=key;ball="";category=kind==="tactical"?"attack":"";
+        search.value="";kind=key;ball="";folder=null;
         filters={};
       }
       if(cmd==="ball"){
-        ball=key;category="";filters={};
+        ball=key;filters={};
+        if(ball && kind!=="tactical")folder=null;
+        if(folder && map.get(folder).ball && map.get(folder).ball!==ball)folder=null;
         if(ball)kind="tactical";
       }
       draw();
@@ -284,5 +363,5 @@ var TopicUI=(()=>{
     dialog.replaceChildren();
   };
   window.addEventListener("hashchange",()=>{if(dialog.open)dialog.close()});
-  return {panel,open,summary,taskFields};
+  return {panel,open,summary,taskFields,editTask,transferTasks};
 })();

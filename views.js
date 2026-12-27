@@ -39,14 +39,14 @@ return '<a class="card pc rv" href="#'+s[0]+'" style="--d:'+(i*.05)+"s;"+(on?"bo
 
 /* ---------- СПИСОК ЗАНЯТИЙ ---------- */
 function grid(){var q=Themes.fold(U.q),map=Themes.index(S.club.themes),
-a=S.docs.filter(function(d){return(!q||Themes.fold([d.date,d.age,d.place,...Themes.taskLines(d,map),...Themes.selected(d,map).map(t=>Themes.searchText(t,map))].join(" ")).includes(q))&&(!U.age||d.age==U.age)&&inPeriod(d.date)});
+a=S.docs.filter(function(d){return(!q||Themes.fold([d.date,d.age,d.place,...Themes.taskLines(d),...Themes.selected(d,map).map(t=>Themes.searchText(t,map))].join(" ")).includes(q))&&(!U.age||d.age==U.age)&&inPeriod(d.date)});
 a.sort(function(x,y){return U.sort=="date"?(y.date||"").localeCompare(x.date||""):U.sort=="upd"?y.upd-x.upd:x.age.localeCompare(y.age)});
 if(!a.length)return '<div class="empty rv">'+ic("board","i x")+'<b>В этом периоде занятий нет</b><span>Выберите другой месяц или создайте занятие.</span><button class="btn p" data-a="newdoc">'+ic("plus","i s")+"Новое занятие</button></div>";
 return '<div class="g g3">'+a.map(function(d,i){var pr=d.roster.filter(function(r){return r.was}).length;
 return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.4)+'s"><div class="r1"><h3><a href="#doc/'+d.id+'">'+es(d.age)+" · "+es(d.place)+'</a></h3><span class="db">'+sd(d.date)+'</span></div>'+
 '<div class="th" style="aspect-ratio:680/420">'+(d.cards[0]?svgOf(d.cards[0].dr):"")+"</div>"+
 '<div class="mt"><span>'+ic("clock","i s")+es(d.time)+"</span><span>"+ic("users","i s")+pr+"/"+d.roster.length+"</span><span>"+ic("lib","i s")+d.cards.length+" карт.</span></div>"+
-'<div class="sc">'+Themes.taskLines(d,map).slice(0,3).map(function(t,j){return '<span class="tg">'+(j+1)+". "+es(t.slice(0,28))+(t.length>28?"…":"")+"</span>"}).join("")+"</div>"+
+'<div class="sc">'+Themes.taskLines(d).slice(0,3).map(function(t,j){return '<span class="tg">'+(j+1)+". "+es(t.slice(0,28))+(t.length>28?"…":"")+"</span>"}).join("")+"</div>"+
 '<div class="ca"><a class="btn sm" href="#doc/'+d.id+'">'+ic("edit","i s")+'Открыть</a><button class="btn sm" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF</button><button class="ib" data-a="ddup" data-id="'+d.id+'" title="Дублировать">'+ic("copy","i s")+'</button><button class="ib dg" data-a="ddel" data-id="'+d.id+'" title="Удалить">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"}
 function vrow(){return '<span class="gl">'+ic("mark","i s")+" Виды</span>"+
 S.views.map(function(v){return '<span class="chip'+(U.view==v.id?" on":"")+'"><button data-a="vapply" data-id="'+v.id+'">'+es(v.name)+'</button><button class="vx" data-a="vdel" data-id="'+v.id+'">'+ic("x","i s")+"</button></span>"}).join("")+
@@ -175,17 +175,21 @@ addEventListener("hashchange",function(){if(S)render()});
 
 /* ---------- СОЗДАНИЕ ЗАНЯТИЯ ---------- */
 function mkDoc(date,age,md,load,tasks,place,time){var c=S.club,
-n={id:uid(),themeIds:[],prepTasks:{},date:date,age:age,stage:"Тренировочный",time:time||"15:30 – 17:00",place:place||c.places[0],club:c.name,
+n={id:uid(),themeIds:[],prepTasks:{},taskFormat:1,date:date,age:age,stage:"Тренировочный",time:time||"15:30 – 17:00",place:place||c.places[0],club:c.name,
 coaches:"Безумов Е.С.\nМусагалиев Д.Р.\nКуфин Д.В.",load:load||"Высокая",regime:c.regimes[0],vol:"",md:md||"MD",
 gk:String(S.players.filter(function(x){return x.gk}).length),field:String(S.players.filter(function(x){return!x.gk}).length),period:c.periods[0],
-tasks:(tasks||[]).slice(0,4),
+tasks:[],
 roster:S.players.map(function(x){return{pid:x.id,name:x.name,gk:x.gk,was:true,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false}}),
 cards:[nc("П.Ч."),nc("О.Ч.1."),nc("О.Ч.2. – Основное упражнение"),nc("О.Ч.3.")],pre:"",post:"",
 an:{struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:"",out:""},upd:Date.now()};
-while(n.tasks.length<4)n.tasks.push("");
+for(const line of tasks || []){
+  const key=Object.keys(Themes.kinds).find(k=>line.startsWith(Themes.kinds[k]+" · "));
+  if(key)n.prepTasks[key]=[n.prepTasks[key],line.slice(Themes.kinds[key].length+3)].filter(Boolean).join("; ");
+  else if(line)n.tasks.push(line);
+}
 n.cards.forEach(function(x){addGoals(x.dr)});
 return n}
-function newDoc(){var c=S.club;U.draft={themeIds:[]};
+function newDoc(){var c=S.club;U.draft={topicList:"docs",themeIds:[],prepTasks:{}};
 modal('<h3>Новое занятие</h3><p class="ms">Состав ('+S.players.length+' чел.) переносится в бланк автоматически</p><div class="mg">'+
 '<div class="f"><label>Дата</label><input class="in" type="date" id="nd" value="'+td()+'"></div>'+
 '<div class="f"><label>Возраст</label><select class="in" id="na">'+c.ages.map(function(a){return "<option"+(a=="U12"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div>"+
@@ -193,9 +197,8 @@ modal('<h3>Новое занятие</h3><p class="ms">Состав ('+S.players
 '<div class="f"><label>Время</label><input class="in" id="nt" value="15:30 – 17:00"></div>'+
 '<div class="f"><label>День по МЦ</label><input class="in" id="nm" value="MD-5"></div>'+
 '<div class="f"><label>Нагрузка</label><select class="in" id="nl">'+c.loads.map(function(a){return "<option"+(a=="Высокая"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div></div>"+
-'<div class="f" style="margin-top:12px"><label>Общая задача</label><input class="in" id="n1" placeholder="Продвижение из зоны 1 в зону 2 по флангу"></div>'+
 '<div id="draftThemes">'+TopicUI.panel("draft",U.draft)+'</div><div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn p" data-a="dcreate">'+ic("check","i s")+"Создать бланк</button></div>");
-setTimeout(function(){var e=$("#n1");if(e)e.focus()},60)}
+}
 
 /* ---------- МОДАЛКИ БИБЛИОТЕКИ И СОСТАВА ---------- */
 function pick(cid){U.pick=cid;

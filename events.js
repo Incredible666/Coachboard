@@ -34,12 +34,13 @@ if(a=="ay"){U.year=el.dataset.y?+el.dataset.y:null;U.month=null;render(1);return
 if(a=="am"){mo=+el.dataset.m;U.month=U.month==mo?null:mo;render(1);return}
 if(a=="aclear"){U.year=null;U.month=null;render(1);return}
 if(a==="topics"){TopicUI.open(el.dataset.list,id);return}
-if(a==="taskTopics"){TopicUI.open("docs",id,el.dataset.kind);return}
+if(a==="transferTasks" && d){TopicUI.transferTasks(d);return}
+if(a==="taskTopics"){TopicUI.open(id?"docs":"draft",id,el.dataset.kind);return}
 if(a==="annualAdd" || a==="annualEdit"){Planning.edit("annual",id);return}
 if(a==="annualDel"){Planning.removePlan(id);return}
 if(a=="newdoc"){newDoc();return}
-if(a=="dcreate"){n=mkDoc($("#nd").value||td(),$("#na").value,$("#nm").value,$("#nl").value,[$("#n1").value],$("#np").value,$("#nt").value);
-n.themeIds=U.draft.themeIds;S.docs.unshift(n);save();mclose();location.hash="#doc/"+n.id;toast("Бланк создан");return}
+if(a=="dcreate"){n=mkDoc($("#nd").value||td(),$("#na").value,$("#nm").value,$("#nl").value,[],$("#np").value,$("#nt").value);
+n.themeIds=U.draft.themeIds;n.prepTasks=U.draft.prepTasks;S.docs.unshift(n);save();mclose();location.hash="#doc/"+n.id;toast("Бланк создан");return}
 if(a=="pdf"){pdf(id);return}
 if(a=="dexp"){p=S.docs.filter(function(x){return x.id==id})[0];if(p)dl("tz-"+p.date+"-"+p.age+".json",Themes.exportDocs([p]));return}
 if(a=="ddup"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
@@ -173,7 +174,11 @@ document.addEventListener("input",function(e){var t=e.target,b=t.dataset.b,k,d,c
 if(t.id=="q"){U.q=t.value;U.view=null;g=$("#dg");if(g)g.innerHTML=grid();return}
 if(!b)return;k=b.split("|");
 function st(o,pa,v){var pp=pa.split("."),y=o,i;for(i=0;i<pp.length-1;i++)y=y[pp[i]];y[pp[pp.length-1]]=v}
-if(k[0]=="s"){d=doc();if(!d)return;if(k[1].indexOf("task")==0)d.tasks[+k[1].slice(4)]=t.value;else st(d,k[1],t.value);autos();return}
+if(k[0]==="draft"){TopicUI.editTask(t,U.draft,k[1]);return}
+if(k[0]=="s"){d=doc();if(!d)return;
+if(k[1].startsWith("prepTasks."))TopicUI.editTask(t,d,k[1].split(".")[1]);
+else st(d,k[1],t.value);
+autos();return}
 if(k[0]=="r"){d=doc();if(!d)return;p=d.roster.filter(function(y){return y.pid==k[1]})[0];if(p){p[k[2]]=t.value;autos()}return}
 if(k[0]=="c"){d=doc();if(!d)return;c=d.cards.filter(function(y){return y.id==k[1]})[0];if(c){st(c,k[2],t.value);autos()}return}
 if(k[0]=="p"){p=S.players.filter(function(y){return y.id==k[1]})[0];if(p){p[k[2]]=t.value;autos()}return}
@@ -275,7 +280,7 @@ function theme(){document.documentElement.dataset.theme=S.set.theme;
 $("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
 $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
-$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.7 · планирование тренировок";
+$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.8 · планирование тренировок";
 $("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
 return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");

@@ -118,13 +118,24 @@ var Themes=(()=>{
     }
     return Object.fromEntries(Object.keys(kinds).map(k=>[k,lines[k]?[...lines[k]].join("; "):""]));
   }
-  function taskLines(doc,map){
-    const names=grouped(doc,map);
-    const lines=Object.keys(kinds).map(k=>{
-      const text=[names[k],doc.prepTasks[k]].filter(Boolean).join(" — ");
-      return text?kinds[k]+" · "+text:"";
-    });
-    return [...lines,...doc.tasks].filter(Boolean);
+  // В поле задачи хранится итоговая формулировка тренера. При смене темы
+  // заменяем только подставленное название, сохраняя введённые уточнения.
+  function withTopics(doc,themeIds,map){
+    const before=grouped(doc,map),after=grouped({themeIds},map);
+    const prepTasks={...doc.prepTasks};
+    for(const k of Object.keys(kinds)){
+      if(before[k]===after[k])continue;
+      let text=prepTasks[k] || "";
+      if(before[k] && text.startsWith(before[k])){
+        text=text.slice(before[k].length).replace(/^ *— */,"").trimStart();
+      }
+      prepTasks[k]=text===after[k]?text:[after[k],text].filter(Boolean).join(" — ");
+    }
+    return {themeIds,prepTasks,taskFormat:1};
+  }
+  function taskLines(doc){
+    return Object.entries(kinds).filter(([k])=>doc.prepTasks[k])
+      .map(([k,title])=>title+" · "+doc.prepTasks[k]);
   }
 
   // Полный снимок всегда получает актуальный встроенный справочник.
@@ -157,6 +168,10 @@ var Themes=(()=>{
       if(d.prepTasks===undefined)d.prepTasks={};
       if(!isRecord(d.prepTasks) || !Object.values(d.prepTasks).every(v=>typeof v==="string"))return null;
       if(!references(d,map,remap))return null;
+      // До v0.8 в prepTasks сохранялись только уточнения к выбранным темам.
+      if(d.taskFormat===undefined){
+        Object.assign(d,withTopics({...d,themeIds:[]},d.themeIds,map));
+      }
     }
     return items;
   }
@@ -186,6 +201,6 @@ var Themes=(()=>{
     const themes=S.club.themes.filter(t=>!builtin.has(t.id) && used.has(t.id));
     return {format:"cb.docs",v:DATA_VERSION,docs,themes};
   }
-  return {kinds,labels,facets,index,fold,clean,same,caption,searchText,selected,grouped,taskLines,
+  return {kinds,labels,facets,index,fold,clean,same,path,caption,searchText,selected,grouped,withTopics,taskLines,
     normalize,exportDocs,importDocs:(extras,docs)=>merge(S.club.themes,extras,docs,true)};
 })();
