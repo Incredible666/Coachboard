@@ -6,7 +6,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CoachBoard · бланк тренировочного занятия</title>
-<link rel="stylesheet" href="style.css?v=0.9">
+<link rel="stylesheet" href="style.css?v=0.9.1">
 </head>
 <body>
 
@@ -41,7 +41,14 @@
 
   <div class="em">
     <div class="tools" id="tools"></div>
-    <div id="stage"><canvas id="cv"></canvas></div>
+    <div id="stage">
+      <canvas id="cv"></canvas>
+      <div class="zoom-controls" role="group" aria-label="Масштаб схемы">
+        <button id="zoomOut" aria-label="Уменьшить схему">−</button>
+        <button id="zoomFit" title="Вписать поле" aria-label="Вписать поле">100%</button>
+        <button id="zoomIn" aria-label="Увеличить схему">+</button>
+      </div>
+    </div>
   </div>
 
   <div class="ctls">
@@ -64,19 +71,19 @@
 <input type="file" id="file" accept=".json,application/json" style="display:none">
 
 <!-- ПОРЯДОК ПОДКЛЮЧЕНИЯ МЕНЯТЬ НЕЛЬЗЯ -->
-<script src="core.js?v=0.9"></script>
-<script src="pitch.js?v=0.9"></script>
-<script src="draw.js?v=0.9"></script>
-<script src="themes.js?v=0.9"></script>
-<script src="data.js?v=0.9"></script>
-<script src="storage.js?v=0.9"></script>
-<script src="cloud.js?v=0.9"></script>
-<script src="forms.js?v=0.9"></script>
-<script src="views.js?v=0.9"></script>
-<script src="io.js?v=0.9"></script>
-<script src="editor.js?v=0.9"></script>
-<script src="theme-picker.js?v=0.9"></script>
-<script src="planning.js?v=0.9"></script>
-<script src="events.js?v=0.9"></script>
+<script src="core.js?v=0.9.1"></script>
+<script src="pitch.js?v=0.9.1"></script>
+<script src="draw.js?v=0.9.1"></script>
+<script src="themes.js?v=0.9.1"></script>
+<script src="data.js?v=0.9.1"></script>
+<script src="storage.js?v=0.9.1"></script>
+<script src="cloud.js?v=0.9.1"></script>
+<script src="forms.js?v=0.9.1"></script>
+<script src="views.js?v=0.9.1"></script>
+<script src="io.js?v=0.9.1"></script>
+<script src="editor.js?v=0.9.1"></script>
+<script src="theme-picker.js?v=0.9.1"></script>
+<script src="planning.js?v=0.9.1"></script>
+<script src="events.js?v=0.9.1"></script>
 </body>
 </html>

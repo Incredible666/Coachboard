@@ -103,6 +103,76 @@ class SchemeEditor(BrowserCase):
                 p.click("#undoBtn")
                 self.assertEqual(p.evaluate("endpoints(E.dr.shapes[0])"), before)
 
+    def test_pinch_in_embedded_preview(self):
+        p = self.browser.new_page(viewport={"width":1246, "height":750},
+                                  is_mobile=True, has_touch=True)
+        self.addCleanup(p.close)
+        p.on("pageerror", lambda error: self.errors.append(str(error)))
+        p.set_default_timeout(7000)
+        base = self.page.url.split("#")[0]
+        p.goto(base + "style.css")
+        p.set_content('<meta name="viewport" content="width=device-width, initial-scale=1">'
+                      '<body style="margin:0"><iframe style="border:0;margin:58px 25px;'
+                      'width:1196px;height:675px" src="' + base + '#docs"></iframe>')
+        f = p.frames[-1]
+        f.locator('#dg a[href^="#doc/"]').first.click()
+        card = f.locator(".fdr").first
+        card.scroll_into_view_if_needed()
+        cdp = p.context.new_cdp_session(p)
+
+        def pinch(x, y, start, end, dy=0):
+            for i in range(7):
+                d = start + (end-start)*i/6
+                points = [{"id":k, "x":x, "y":y + (1-2*k)*d + dy*i/6}
+                          for k in range(2)]
+                cdp.send("Input.dispatchTouchEvent", {
+                    "type":"touchMove" if i else "touchStart", "touchPoints":points})
+            cdp.send("Input.dispatchTouchEvent", {"type":"touchEnd", "touchPoints":[]})
+            p.evaluate("new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))")
+            self.assertEqual(p.evaluate("visualViewport.scale"), 1)
+
+        # A pinch on the document should keep the selected card in view.
+        box = card.bounding_box()
+        x, y = box["x"]+box["width"]/2, box["y"]+box["height"]/2
+        pinch(x, y, 35, 70)
+        self.assertAlmostEqual(card.bounding_box()["width"]/box["width"], 2, delta=.04)
+        self.assertFalse(f.evaluate("E.on"))
+        position = f.evaluate('[scrollY,document.querySelector(".pw").scrollLeft]')
+        p.mouse.click(x, y)
+        f.wait_for_selector("#ed.on")
+        original = f.evaluate("E.dr")
+        toolbar = f.locator("#okBtn").bounding_box()
+        f.locator('[data-t="p"]').click()
+        canvas = f.locator("#cv")
+        width = canvas.bounding_box()["width"]
+        # Begin in the dark margin as in the video, then pan over the drawing.
+        pinch(1030, 420, 40, 100)
+        self.assertAlmostEqual(canvas.bounding_box()["width"]/width, 2.5, delta=.01)
+        top = canvas.bounding_box()["y"]
+        pinch(650, 400, 50, 50, -60)
+        self.assertAlmostEqual(canvas.bounding_box()["y"], top-60, delta=2)
+        self.assertEqual(f.evaluate("E.dr"), original)
+        self.assertEqual(f.evaluate("E.un.length"), 0)
+        self.assertEqual(f.locator("#okBtn").bounding_box(), toolbar)
+        f.locator('[data-t="a"]').click()
+        field = canvas.bounding_box()
+        for event,x,y in [("touchStart",510,305), ("touchMove",610,359), ("touchMove",680,440), ("touchEnd",0,0)]:
+            cdp.send("Input.dispatchTouchEvent", {"type":event, "touchPoints":[{"x":x, "y":y}] if x else []})
+        arrow=f.evaluate('E.dr.shapes.at(-1)')
+        self.assertEqual(arrow['t'],'a')
+        for side,x,y in [('a',510,305), ('b',680,440)]:
+            self.assertAlmostEqual(arrow[side][0]*field['width']/680+field['x'],x,delta=2)
+            self.assertAlmostEqual(arrow[side][1]*field['height']/1050+field['y'],y,delta=2)
+        f.click('#undoBtn')
+        self.assertEqual(f.evaluate("E.dr"), original)
+        f.click("#zoomFit")
+        self.assertEqual(canvas.bounding_box()["width"], width)
+        f.click("#okBtn")
+        f.wait_for_function("!E.on && !history.state?.drawing")
+        self.assertEqual(f.evaluate('[scrollY,document.querySelector(".pw").scrollLeft]'), position)
+        f.click("#sheetZoom")
+        self.assertAlmostEqual(card.bounding_box()["width"], box["width"], delta=1)
+
     def test_zoomed_touch_exit_stays_in_session(self):
         p = self.browser.new_page(viewport={"width":1246, "height":692},
                                   is_mobile=True, has_touch=True)

@@ -73,6 +73,7 @@ if(window.visualViewport){
 
 function eopen(tg,ti){
   if(E.on)return;
+  resetCamera();
   E.tg=tg;
   E.dr=norm(tgt());
   addGoals(E.dr);
@@ -126,10 +127,14 @@ $("#pitchBtn").addEventListener("change",event=>{
   E.pitchBase=base;
   E.dr=cl(event.target.value==="blank"?E.dr:base);
   Pitch.change(E.dr,event.target.value);
+  resetCamera();
   E.sel=null;
   eui();fit();
 });
-function push(){E.pitchBase=null;E.un.push(JSON.stringify(E.dr));if(E.un.length>80)E.un.shift();E.re=[];E.ch=1}
+function push(){
+// До второго касания сохраняем историю для отмены случайного штриха.
+if(touchEdit && E.un===touchEdit.undo)E.un=E.un.slice();
+E.pitchBase=null;E.un.push(JSON.stringify(E.dr));if(E.un.length>80)E.un.shift();E.re=[];E.ch=1}
 
 /* ---------- СИНХРОНИЗАЦИЯ ПАНЕЛИ С ВЫДЕЛЕНИЕМ ---------- */
 function sync(){var s=E.sel,icn=s&&s.t=="i",
@@ -156,16 +161,142 @@ $("#hint").innerHTML=E.sel?.a?"Тяните за <b>концы</b>, чтобы �
 cv.className=E.tool=="cur"?"sel":E.tool=="era"?"era":"";sync()}
 
 /* ---------- ХОЛСТ: РАЗМЕР И ОТРИСОВКА ---------- */
-function fit(){if(!E.on)return;
-var r=$("#stage"),m=DIM(E.dr),w=r.clientWidth-16,h=r.clientHeight-16,s,cw,chh,dp;
-if(w<10||h<10)return;
-s=Math.min(w/m[0],h/m[1]);E.sc=s;cw=Math.floor(m[0]*s);chh=Math.floor(m[1]*s);dp=Math.min(devicePixelRatio||1,2);
-cv.style.width=cw+"px";cv.style.height=chh+"px";cv.width=Math.round(cw*dp);cv.height=Math.round(chh*dp);
-cx.setTransform(cv.width/m[0],0,0,cv.height/m[1],0,0);paint()}
+// Внутри iframe visualViewport не отражает масштаб внешней страницы.
+// Обрабатываем только два пальца, оставляя обычную прокрутку бланка браузеру.
+function bindPinch(node,begin){
+  let update;
+  function pair(touches){
+    const [a,b]=touches;
+    return {x:(a.clientX+b.clientX)/2,y:(a.clientY+b.clientY)/2,
+      distance:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY))};
+  }
+  node.addEventListener("touchstart",e=>{
+    if(e.touches.length!==2)return;
+    e.preventDefault();
+    update=begin(pair(e.touches));
+  },{passive:false});
+  node.addEventListener("touchmove",e=>{
+    if(!update || e.touches.length!==2)return;
+    e.preventDefault();
+    update(pair(e.touches));
+  },{passive:false});
+  for(const name of ["touchend","touchcancel"])
+    node.addEventListener(name,()=>{update=null});
+}
+
+function bindSheetZoom(wrapper,previous){
+  const sheet=wrapper.querySelector(".fp"),reset=$("#sheetZoom");
+  let scale=previous?.scale || 1;
+  function showScale(){
+    sheet.style.zoom=scale;
+    reset.hidden=scale===1;
+    reset.textContent=Math.round(100*scale)+"% · Сбросить";
+  }
+  if(previous){
+    showScale();
+    wrapper.scrollLeft=previous.left;
+  }
+  function anchor(start){
+    const rect=sheet.getBoundingClientRect(),initial=scale;
+    // Относительная позиция сохраняется и при переходе от центрирования
+    // бланка к горизонтальной прокрутке.
+    const u=(start.x-rect.left)/rect.width,v=(start.y-rect.top)/rect.height;
+    return point=>{
+      scale=cp(initial*point.distance/start.distance,1,4);
+      showScale();
+      const r=sheet.getBoundingClientRect();
+      wrapper.scrollLeft+=r.left+r.width*u-point.x;
+      window.scrollBy(0,r.top+r.height*v-point.y);
+    };
+  }
+  bindPinch(wrapper,anchor);
+  reset.onclick=()=>{
+    const center={x:innerWidth/2,y:innerHeight/2,distance:scale};
+    anchor(center)({...center,distance:1});
+  };
+}
+
+const stage=$("#stage");
+let camera={zoom:1,x:0,y:0},pendingTouch=null,touchEdit=null;
+function resetCamera(){
+  camera={zoom:1,x:0,y:0};
+  pendingTouch=touchEdit=null;
+}
+function stagePoint(point){
+  const r=stage.getBoundingClientRect();
+  return {x:((point.x-r.left)/r.width-.5)*stage.clientWidth,
+          y:((point.y-r.top)/r.height-.5)*stage.clientHeight};
+}
+function zoomStage(start){
+  // Если первый палец успел начать штрих, отменяем только этот жест.
+  pendingTouch=null;
+  if(touchEdit){
+    const {undo,redo,sel,changed,base,tool}=touchEdit;
+    if(E.un!==undo){
+      E.dr=JSON.parse(E.un[E.un.length-1]);
+      E.un=undo;E.re=redo;E.ch=changed;E.pitchBase=base;
+    }
+    E.sel=E.dr.shapes[sel] || null;
+    E.g=null;E.pid=null;touchEdit=null;
+    E.tool=tool;rail();eui();paint();
+  }
+  const initial={...camera},origin=stagePoint(start);
+  // С пустого места рядом с полем приближаем центр поля.
+  const inside=Math.abs(origin.x-initial.x)<=cv.offsetWidth/2 &&
+    Math.abs(origin.y-initial.y)<=cv.offsetHeight/2;
+  return point=>{
+    const current=stagePoint(point);
+    camera.zoom=cp(initial.zoom*point.distance/start.distance,1,5);
+    const k=camera.zoom/initial.zoom;
+    camera.x=(initial.x-(inside?origin.x:0))*k+current.x-(inside?0:origin.x);
+    camera.y=(initial.y-(inside?origin.y:0))*k+current.y-(inside?0:origin.y);
+    fit();
+  };
+}
+bindPinch(stage,zoomStage);
+function zoomBy(factor){
+  const next=cp(camera.zoom*factor,1,5);
+  camera.x*=next/camera.zoom;
+  camera.y*=next/camera.zoom;
+  camera.zoom=next;
+  fit();
+}
+$("#zoomIn").onclick=()=>zoomBy(1.4);
+$("#zoomOut").onclick=()=>zoomBy(1/1.4);
+$("#zoomFit").onclick=()=>zoomBy(1/camera.zoom);
+
+function fit(){
+  if(!E.on)return;
+  const [mw,mh]=DIM(E.dr),w=stage.clientWidth-16,h=stage.clientHeight-16;
+  if(w<10||h<10)return;
+  E.sc=Math.min(w/mw,h/mh)*camera.zoom;
+  const cw=Math.floor(mw*E.sc),ch=Math.floor(mh*E.sc);
+  const maxX=Math.max(0,(cw-w)/2),maxY=Math.max(0,(ch-h)/2);
+  camera.x=cp(camera.x,-maxX,maxX);
+  camera.y=cp(camera.y,-maxY,maxY);
+  cv.style.left=((stage.clientWidth-cw)/2+camera.x)+"px";
+  cv.style.top=((stage.clientHeight-ch)/2+camera.y)+"px";
+  cv.style.width=cw+"px";cv.style.height=ch+"px";
+  $("#zoomFit").textContent=Math.round(camera.zoom*100)+"%";
+  $("#zoomOut").disabled=camera.zoom<=1;
+  $("#zoomIn").disabled=camera.zoom>=5;
+  paint();
+}
+// Меняем размер буфера в том же кадре, в котором рисуем поле.
+// Иначе между очисткой холста и отрисовкой виден белый прямоугольник.
+function resizeBuffer(){
+  const [mw,mh]=DIM(E.dr),cw=Math.floor(mw*E.sc),ch=Math.floor(mh*E.sc);
+  // Ограничиваем размер буфера на мобильных устройствах.
+  const dp=Math.min(devicePixelRatio||1,2,4096/Math.max(cw,ch),Math.sqrt(8000000/(cw*ch)));
+  const width=Math.round(cw*dp),height=Math.round(ch*dp);
+  if(cv.width!==width)cv.width=width;
+  if(cv.height!==height)cv.height=height;
+  cx.setTransform(width/mw,0,0,height/mh,0,0);
+}
 if(window.ResizeObserver)new ResizeObserver(function(){fit()}).observe($("#stage"));
 function paint(){if(E.raf)return;
 E.raf=requestAnimationFrame(function(){E.raf=0;if(!E.on)return;
-cx.save();cx.setTransform(1,0,0,1,0,0);cx.clearRect(0,0,cv.width,cv.height);cx.restore();
+resizeBuffer();
 scene(cx,E.dr,E.sel,E.g?E.g.tmp:null,E.sc)})}
 function pos(e){var r=cv.getBoundingClientRect(),m=DIM(E.dr);
 return{x:cp((e.clientX-r.left)*m[0]/r.width,0,m[0]),y:cp((e.clientY-r.top)*m[1]/r.height,0,m[1])}}
@@ -222,9 +353,19 @@ function moveEnd(g,p){
 }
 
 /* ---------- УКАЗАТЕЛЬ: НАЧАЛО ---------- */
-cv.addEventListener("pointerdown",function(e){var p,q,h,n,s,t,c;
+cv.addEventListener("pointerdown",e=>{
+  if(!E.on || E.pid!==null || !e.isPrimary)return;
+  e.preventDefault();
+  cv.setPointerCapture(e.pointerId);
+  if(e.pointerType==="touch"){
+    pendingTouch=e;
+    return;
+  }
+  startPointer(e);
+});
+function startPointer(e){var p,q,h,n,s,t,c;
 if(!E.on||E.pid!==null)return;
-e.preventDefault();E.pid=e.pointerId;cv.setPointerCapture(e.pointerId);p=pos(e);q=prs(e);
+E.pid=e.pointerId;p=pos(e);q=prs(e);
 if(E.tool=="cur"){
 if(grabEnd(E.sel,p,e.pointerType))return;
 if(E.sel && !E.sel.a){h=hnd(E.sel);c=E.sel.t=="i"?{x:E.sel.x,y:E.sel.y}:ctr0(E.sel);
@@ -245,10 +386,19 @@ s=I(E.tool,p.x,p.y,{s:E.size,r:E.rot,c:E.c,c2:E.c2,n:n});
 E.dr.shapes.push(s);E.sel=s;
 if(!e.shiftKey)E.tool="cur";
 rail();eui();paint();return}
-E.g={k:"sh",t:E.tool,st:p,tmp:null}},{passive:false});
+E.g={k:"sh",t:E.tool,st:p,tmp:null}}
+function beginTouch(e){
+  if(e.pointerId!==pendingTouch?.pointerId)return;
+  const down=pendingTouch;
+  pendingTouch=null;
+  if(e.type==="pointercancel")return;
+  touchEdit={undo:E.un,redo:E.re,sel:E.dr.shapes.indexOf(E.sel),changed:E.ch,base:E.pitchBase,tool:E.tool};
+  startPointer(down);
+}
 
 /* ---------- УКАЗАТЕЛЬ: ДВИЖЕНИЕ ---------- */
 cv.addEventListener("pointermove",function(e){var g,ev,p,dx,dy,x,y,w,h,m,a,k,sn,r;
+if(pendingTouch && Math.hypot(e.clientX-pendingTouch.clientX,e.clientY-pendingTouch.clientY)>3)beginTouch(e);
 if(!E.on||e.pointerId!==E.pid||!E.g)return;
 e.preventDefault();g=E.g;ev=e.getCoalescedEvents?e.getCoalescedEvents():[e];
 if(g.k=="pen"){ev.forEach(function(v){var q=pos(v);g.s.p.push({x:q.x,y:q.y,p:prs(v)})});paint();return}
@@ -276,6 +426,8 @@ paint()}},{passive:false});
 
 /* ---------- УКАЗАТЕЛЬ: КОНЕЦ ---------- */
 function pup(e){var g,t,ok;
+beginTouch(e);
+if(e.pointerType==="touch" && e.isPrimary)touchEdit=null;
 if(e.pointerId!==E.pid)return;
 E.pid=null;g=E.g;E.g=null;
 if(g?.k==="end" && e.type==="pointerup")moveEnd(g,pos(e));

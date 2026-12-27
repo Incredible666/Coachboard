@@ -165,9 +165,12 @@ else if(r.p=="meso")v.innerHTML=vMeso();
 else if(r.p=="miedit"){m=S.micro.filter(function(x){return x.id==r.id})[0];if(!m){location.hash="#micro";return}v.innerHTML=vMicroEdit(m)}
 else if(r.p=="meedit"){m=S.meso.filter(function(x){return x.id==r.id})[0];if(!m){location.hash="#meso";return}v.innerHTML=vMesoEdit(m)}
 else if(r.p=="doc"){d=doc();if(!d){location.hash="#docs";return}
-v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+'К занятиям</a><b class="d" style="font-size:15px">'+es(d.age)+" · "+sd(d.date)+'</b><span class="tg" style="color:var(--sk)">'+es(d.md)+'</span><span class="tg" style="color:var(--am)">'+es(d.load)+'</span><span class="tg">'+es(d.period)+'</span><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span>'+
+const oldSheet=keep && v.querySelector(".pw");
+const view=oldSheet && {left:oldSheet.scrollLeft,scale:Number(oldSheet.querySelector(".fp").style.zoom)};
+v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+'К занятиям</a><b class="d" style="font-size:15px">'+es(d.age)+" · "+sd(d.date)+'</b><span class="tg" style="color:var(--sk)">'+es(d.md)+'</span><span class="tg" style="color:var(--am)">'+es(d.load)+'</span><span class="tg">'+es(d.period)+'</span><span style="flex:1"></span><button id="sheetZoom" hidden class="btn sm" title="Сбросить масштаб конспекта"></button><span class="sd" id="sv"><i></i>Сохранено</span>'+
 '<button class="btn sm" data-a="cadd">'+ic("plus","i s")+'Карточка</button><button class="btn sm p" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm" data-a="dexp" data-id="'+d.id+'">'+ic("dl","i s")+'JSON</button><button class="btn sm dg" data-a="ddel" data-id="'+d.id+'">'+ic("trash","i s")+"</button></div>"+
-TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>"}
+TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>";
+bindSheetZoom(v.querySelector(".pw"),view)}
 else{location.hash="#docs";return}
 fst();scrollTo(0,keep?y:0);
 var n=document.querySelector(".mcw");if(n&&U.sl)n.scrollLeft=U.sl}
