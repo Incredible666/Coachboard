@@ -73,6 +73,101 @@ class SchemeEditor(BrowserCase):
         self.assertEqual(p.input_value("#pitchBtn"), "futsal")
         self.assertEqual(p.evaluate('E.dr.shapes.filter(s=>s.k==="goalF").length'), 2)
 
+    def test_player_size_number_and_rotation(self):
+        p = self.open_session()
+        card = p.locator(".fdr").first
+        card.click()
+        p.select_option("#pitchBtn", "twoThirds")
+        p.click('[data-t="player"]')
+        box = p.locator("#cv").bounding_box()
+
+        def place(x, y):
+            p.mouse.click(box["x"] + x*box["width"], box["y"] + y*box["height"])
+
+        standard = p.evaluate("Pitch.playerSize(E.dr)")
+        place(.45, .6)
+        self.assertEqual(p.evaluate("E.sel.s"), standard)
+        p.fill("#num", "14")
+        p.click("#rlBtn")
+        self.assertEqual(p.evaluate("E.sel.r"), 345)
+        p.click("#rrBtn")
+        self.assertEqual(p.evaluate("E.sel.r"), 0)
+        p.click("#rrBtn")
+        p.locator("#size").evaluate("""slider=>{
+            slider.value=2;
+            slider.dispatchEvent(new Event('input',{bubbles:true}));
+            slider.dispatchEvent(new Event('change'));
+        }""")
+        self.assertEqual(p.evaluate("E.sel.s"), 2)
+        p.click('[data-t="player"]')
+        place(.75, .6)
+        self.assertEqual(p.evaluate("E.sel.s"), standard)
+        self.assertNotEqual(p.evaluate("E.sel.n"), "14")
+        # Drag the size handle on the second player, then use the keyboard shortcut.
+        hx, hy = p.evaluate("""() => {
+            const h=hnd(E.sel).sc, [w,l]=DIM(E.dr);
+            return [h.x/w,h.y/l];
+        }""")
+        p.mouse.move(box["x"]+hx*box["width"], box["y"]+hy*box["height"])
+        p.mouse.down()
+        p.mouse.move(box["x"]+(hx+.05)*box["width"], box["y"]+(hy+.04)*box["height"], steps=4)
+        p.mouse.up()
+        self.assertGreater(p.evaluate("E.sel.s"), standard)
+        p.keyboard.press("f")
+        place(.3, .7)
+        self.assertEqual(p.evaluate("E.sel.s"), standard)
+        saved = p.evaluate("E.dr.shapes.slice(-3)")
+        p.click("#okBtn")
+        p.wait_for_function("!history.state?.drawing")
+        self.reload()
+        label = card.locator('svg text:text-is("14")')
+        self.assertEqual(label.get_attribute("text-anchor"), "middle")
+        self.assertEqual(label.get_attribute("transform"), "rotate(-15)")
+        self.assertAlmostEqual(label.evaluate("e=>e.getCTM().b"), 0, places=5)
+        card.click()
+        self.assertEqual(p.evaluate("E.dr.shapes.slice(-3)"), saved)
+
+    def test_one_tap_turns_player_once_on_tablet(self):
+        p = self.browser.new_page(viewport={"width":1246, "height":692},
+                                  is_mobile=True, has_touch=True)
+        self.addCleanup(p.close)
+        p.on("pageerror", lambda error: self.errors.append(str(error)))
+        p.set_default_timeout(6000)
+        p.goto(self.page.url.replace("#set", "#docs"))
+        p.locator('#dg a[href^="#doc/"]').first.click()
+        p.locator(".fdr").first.click()
+        p.tap('[data-t="player"]')
+        p.tap("#cv")
+        p.wait_for_function("E.sel?.k==='player'")
+        initial = p.evaluate("E.un.length")
+        for step, (button, angle) in enumerate(
+                [("#rrBtn", 15), ("#rrBtn", 30), ("#rlBtn", 15), ("#rlBtn", 0)], 1):
+            p.tap(button)
+            self.assertEqual(p.evaluate("E.sel.r"), angle)
+            self.assertEqual(p.evaluate("E.un.length"), initial+step)
+        p.tap("#okBtn")
+        p.wait_for_function("!E.on && !history.state?.drawing")
+        self.assertIn("#doc/", p.url)
+
+    def test_player_defaults_follow_field_not_zoom(self):
+        p = self.open_session()
+        p.locator(".fdr").first.click()
+        p.click('[data-t="player"]')
+        scales = {}
+        for kind in ("full", "half", "quarter", "twoThirds", "futsal", "blank"):
+            p.select_option("#pitchBtn", kind)
+            scale = p.evaluate("E.size")
+            scales[kind] = scale
+            self.assertTrue(p.evaluate("""E.dr.shapes.filter(s=>s.k==='player')
+                .every(s=>Math.abs(s.s-E.size)<1e-6)"""))
+            p.click("#zoomIn")
+            p.click("#flipBtn")
+            self.assertEqual(p.evaluate("E.size"), scale)
+            p.click("#zoomFit")
+            p.click("#flipBtn")
+        self.assertLess(scales["full"], scales["futsal"])
+        self.assertEqual(scales["blank"], scales["futsal"])
+
     def test_both_handles_after_rotation_and_undo(self):
         p = self.open_session()
         p.locator(".fdr").first.click()

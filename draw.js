@@ -88,9 +88,34 @@ if(s.t=="x")return '<text x="'+s.x+'" y="'+s.y+'" font-size="'+s.sz+'" font-weig
 return""}
 function shG(s){if(s.t=="i"||!s.r)return shG0(s);var c=ctr0(s);
 return '<g transform="rotate('+s.r+" "+c.x+" "+c.y+')">'+shG0(s)+"</g>"}
+// При соединении игроков оставляем номера видимыми. Сдвигаем только
+// отображаемый наконечник к краю кружка, координаты схемы не меняются.
+function visibleArrow(s,players){
+  const {a,b}=endpoints(s);
+  for(const player of players){
+    const radius=18*(player.s||1);
+    const dx=b.x-player.x,dy=b.y-player.y;
+    if(Math.hypot(dx,dy)>radius)continue;
+    const length=Math.hypot(a.x-b.x,a.y-b.y);
+    if(!length)return s;
+    const ux=(a.x-b.x)/length,uy=(a.y-b.y)/length;
+    const projection=dx*ux+dy*uy;
+    const trim=Math.sqrt(Math.max(0,projection**2+radius**2-dx**2-dy**2))-projection+(s.w||3);
+    if(trim>=length)return s;
+    return {...s,r:0,a:[a.x,a.y],b:[b.x+trim*ux,b.y+trim*uy]};
+  }
+  return s;
+}
+function drawShapes(shapes,draw){
+  const players=shapes.filter(s=>s.k==="player");
+  for(const s of shapes){
+    if(s.k!=="player")draw(s.t==="a" && players.length?visibleArrow(s,players):s);
+  }
+  players.forEach(draw);
+}
 function svgOf(dr){var d=dr||{or:"v",pitch:true,shapes:[]},m=DIM(d),
 s='<rect width="'+m[0]+'" height="'+m[1]+'" fill="#fff"/>'+(d.pitch!==false?Pitch.svg(d):"");
-d.shapes.forEach(function(o){s+=shG(o)});
+drawShapes(d.shapes,o=>{s+=shG(o)});
 return '<svg viewBox="0 0 '+m[0]+" "+m[1]+'" xmlns="http://www.w3.org/2000/svg">'+s+"</svg>"}
 
 /* ---------- CANVAS-ОТРИСОВКА (редактор) ---------- */
@@ -120,7 +145,7 @@ var c=ctr0(s);x.save();x.translate(c.x,c.y);x.rotate(s.r*Math.PI/180);x.translat
 function scene(x,d,sel,tmp,scale=1){var m=DIM(d),b,h,k,hw,hh,c,t;
 x.fillStyle="#fff";x.fillRect(0,0,m[0],m[1]);
 if(d.pitch!==false)Pitch.paint(x,d);
-d.shapes.forEach(function(s){shC(x,s)});
+drawShapes(d.shapes,s=>shC(x,s));
 if(tmp)shC(x,tmp);
 if(!sel)return;
 if(sel.a){

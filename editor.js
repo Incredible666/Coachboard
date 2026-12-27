@@ -71,6 +71,23 @@ if(window.visualViewport){
   visualViewport.addEventListener("scroll",editorViewport);
 }
 
+// После быстрого движения на увеличенном холсте Chrome иногда
+// пропускает click. У короткого касания оставляем один источник действия.
+for(const button of [$("#okBtn"),$("#cancelBtn"),$("#rlBtn"),$("#rrBtn")]){
+  let start;
+  button.addEventListener("touchstart",e=>{
+    start=e.touches.length===1 ? e.touches[0] : null;
+  },{passive:true});
+  button.addEventListener("touchend",e=>{
+    const t=e.changedTouches[0],r=button.getBoundingClientRect();
+    if(!start || !e.cancelable || e.touches.length || t.identifier!==start.identifier ||
+       Math.hypot(t.clientX-start.clientX,t.clientY-start.clientY)>8 ||
+       t.clientX<r.left || t.clientX>r.right || t.clientY<r.top || t.clientY>r.bottom)return;
+    e.preventDefault();
+    button.click();
+  },{passive:false});
+}
+
 function eopen(tg,ti){
   if(E.on)return;
   resetCamera();
@@ -109,11 +126,15 @@ function eclose(commit,fromHistory=false){
 addEventListener("popstate",()=>{
   if(E.on)eclose(true,true);
 });
+function toolSize(tool){
+  return tool==="player"?Pitch.playerSize(E.dr):INV[tool].ds;
+}
 function historyStep(redo){
   const from=redo?E.re:E.un,to=redo?E.un:E.re;
   if(!from.length)return;
   to.push(JSON.stringify(E.dr));
   E.dr=JSON.parse(from.pop());
+  if(E.tool==="player")E.size=toolSize(E.tool);
   E.pitchBase=null;
   E.sel=null;
   eui();fit();
@@ -127,6 +148,7 @@ $("#pitchBtn").addEventListener("change",event=>{
   E.pitchBase=base;
   E.dr=cl(event.target.value==="blank"?E.dr:base);
   Pitch.change(E.dr,event.target.value);
+  if(E.tool==="player")E.size=toolSize(E.tool);
   resetCamera();
   E.sel=null;
   eui();fit();
@@ -237,6 +259,7 @@ function zoomStage(start){
       E.un=undo;E.re=redo;E.ch=changed;E.pitchBase=base;
     }
     E.sel=E.dr.shapes[sel] || null;
+    E.num=touchEdit.num;E.size=touchEdit.size;
     E.g=null;E.pid=null;touchEdit=null;
     E.tool=tool;rail();eui();paint();
   }
@@ -363,6 +386,12 @@ cv.addEventListener("pointerdown",e=>{
   }
   startPointer(e);
 });
+function nextPlayerNumber(){
+  if(E.num)return E.num;
+  const used=new Set(E.dr.shapes.filter(s=>s.k==="player" && s.c2===E.c2).map(s=>Number(s.n)));
+  for(let n=1;n<=99;n++)if(!used.has(n))return String(n);
+  return "";
+}
 function startPointer(e){var p,q,h,n,s,t,c;
 if(!E.on||E.pid!==null)return;
 E.pid=e.pointerId;p=pos(e);q=prs(e);
@@ -371,7 +400,8 @@ if(grabEnd(E.sel,p,e.pointerType))return;
 if(E.sel && !E.sel.a){h=hnd(E.sel);c=E.sel.t=="i"?{x:E.sel.x,y:E.sel.y}:ctr0(E.sel);
 if(near(p,h.rot)){push();E.g={k:"rot",s:E.sel,c:c,r0:E.sel.r||0,a0:Math.atan2(p.y-c.y,p.x-c.x)};return}
 if(near(p,h.sc)){push();E.g={k:"sc",s:E.sel,c:c,snap:cl(E.sel),d0:Math.max(6,Math.hypot(p.x-c.x,p.y-c.y))};return}}
-s=E.dr.shapes.slice().reverse().find(o=>hit(o,p.x,p.y)) || null;
+const topFirst=E.dr.shapes.slice().reverse();
+s=topFirst.find(o=>o.k==="player" && hit(o,p.x,p.y)) || topFirst.find(o=>hit(o,p.x,p.y)) || null;
 if(!s && e.pointerType==="touch")s=nearestSegment(p);
 if(grabEnd(s,p,e.pointerType))return;
 E.sel=s;E.g=s?{k:"mv",s:s,last:p,moved:0}:null;eui();paint();return}
@@ -381,9 +411,10 @@ if(E.tool=="txt"){t=prompt("Текст подписи:","52 м");
 if(t){push();E.dr.shapes.push(tx(p.x,p.y,t,E.c,Math.round(E.w*8+10)))}
 E.pid=null;E.g=null;eui();paint();return}
 if(IK.indexOf(E.tool)>=0){push();
-n=E.tool=="player"?(E.num||String(E.dr.shapes.filter(function(o){return o.t=="i"&&o.k=="player"&&o.c2==E.c2&&o.n}).length+1)):"";
+n=E.tool==="player"?nextPlayerNumber():"";
 s=I(E.tool,p.x,p.y,{s:E.size,r:E.rot,c:E.c,c2:E.c2,n:n});
 E.dr.shapes.push(s);E.sel=s;
+if(E.tool==="player"){E.size=toolSize(E.tool);E.num=""}
 if(!e.shiftKey)E.tool="cur";
 rail();eui();paint();return}
 E.g={k:"sh",t:E.tool,st:p,tmp:null}}
@@ -392,7 +423,7 @@ function beginTouch(e){
   const down=pendingTouch;
   pendingTouch=null;
   if(e.type==="pointercancel")return;
-  touchEdit={undo:E.un,redo:E.re,sel:E.dr.shapes.indexOf(E.sel),changed:E.ch,base:E.pitchBase,tool:E.tool};
+  touchEdit={undo:E.un,redo:E.re,sel:E.dr.shapes.indexOf(E.sel),changed:E.ch,base:E.pitchBase,tool:E.tool,num:E.num,size:E.size};
   startPointer(down);
 }
 

@@ -68,6 +68,13 @@ const Pitch=(()=>{
   }
 
   function layout(d){return geometry(Object.hasOwn(presets,d.field)?d.field:"full")}
+  // На меньших полях фишки немного крупнее. Масштаб окна и поворот
+  // на размер игрока не влияют. Пустой холст наследует размеры поля.
+  function playerSize(d){
+    const g=layout(d);
+    const ratio=Math.sqrt(105/Math.max(g.length,g.width));
+    return Math.min(1.45,Math.round(ratio*20)/20);
+  }
   function size(d){
     const {w,h}=layout(d);
     return d.or==="h"?[w,h]:[h,w];
@@ -135,7 +142,7 @@ const Pitch=(()=>{
   }
   function change(d,id){
     if(!Object.hasOwn(names,id) || type(d)===id)return;
-    const old=size(d),defaults=goals(d);
+    const old=size(d),defaults=goals(d),oldPlayerSize=playerSize(d);
     d.shapes=d.shapes.filter(s=>!isGoal(s,defaults));
     d.pitch=id!=="blank";
     if(d.pitch){
@@ -144,10 +151,12 @@ const Pitch=(()=>{
       // В бланке место для рисунка выше, чем шире.
       d.or=g.w>g.h?"v":"h";
       const [w,h]=size(d),k=Math.min(w/old[0],h/old[1]);
+      const playerRatio=playerSize(d)/oldPlayerSize;
       for(const s of d.shapes){
         const c=ctr0(s);
         mv(s,(c.x-old[0]/2)*k+w/2-c.x,(c.y-old[1]/2)*k+h/2-c.y);
-        if(k!==1)scaleS(s,k);
+        const factor=s.k==="player"?playerRatio:k;
+        if(factor!==1)scaleS(s,factor);
       }
       d.shapes.unshift(...goals(d));
     }
@@ -175,7 +184,7 @@ const Pitch=(()=>{
     }
     if(old.length)d.field="full";
   }
-  return {names,type,size,svg,paint,change,rotate,upgrade,addGoals};
+  return {names,type,size,playerSize,svg,paint,change,rotate,upgrade,addGoals};
 })();
 function DIM(d){return Pitch.size(d)}
 function addGoals(d){Pitch.addGoals(d)}

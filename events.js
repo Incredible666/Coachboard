@@ -146,7 +146,7 @@ if(a=="mweekadd"){m=S.meso.filter(function(x){return x.id==id})[0];if(m){m.weeks
 if(a=="mweekdel"){m=S.meso.filter(function(x){return x.id==id})[0];if(m&&m.weeks[i]!==undefined){rm=m.weeks.splice(i,1)[0];save();render(1);undot("Неделя удалена",function(){m.weeks.splice(i,0,rm)})}return}
 /* --- редактор схем --- */
 if(a=="e-tool"){E.tool=el.dataset.t;E.sel=null;
-if(IK.indexOf(E.tool)>=0){E.size=INV[E.tool].ds;E.c=E.tool=="cone"?OR:E.tool=="ladder"?YL:E.tool=="barrier"?RD:GY}
+if(IK.indexOf(E.tool)>=0){E.size=toolSize(E.tool);E.c=E.tool=="cone"?OR:E.tool=="ladder"?YL:E.tool=="barrier"?RD:GY}
 rail();eui();paint();return}
 if(a=="e-col"){E.c=el.dataset.c;if(E.sel){push();E.sel.c=E.c}rail();eui();paint();return}
 if(a=="e-col2"){E.c2=el.dataset.c;if(E.sel&&E.sel.t=="i"){push();E.sel.c2=E.c2}rail();eui();paint();return}
@@ -264,7 +264,7 @@ if(e.key=="-"){e.preventDefault();push();scaleS(E.sel,1/1.12);eui();paint();retu
 if(e.key.indexOf("Arrow")==0){e.preventDefault();s=e.shiftKey?10:2;push();
 mv(E.sel,e.key=="ArrowLeft"?-s:e.key=="ArrowRight"?s:0,e.key=="ArrowUp"?-s:e.key=="ArrowDown"?s:0);eui();paint();return}}
 K={v:"cur",p:"p",l:"l",d:"d",a:"a",r:"r",o:"e",t:"t",s:"txt",x:"era",b:"ball",c:"cone",f:"player",m:"mannequin",g:"goalM",w:"ladder",h:"barrier",k:"pole"};
-if(!m&&K[e.key.toLowerCase()]){E.tool=K[e.key.toLowerCase()];E.sel=null;if(IK.indexOf(E.tool)>=0)E.size=INV[E.tool].ds;rail();eui();paint()}
+if(!m&&K[e.key.toLowerCase()]){E.tool=K[e.key.toLowerCase()];E.sel=null;if(IK.indexOf(E.tool)>=0)E.size=toolSize(E.tool);rail();eui();paint()}
 return}
 if(e.key=="Escape"&&$("#modal").children.length){mclose();if(U.lib){U.lib=null;render(1)}}
 if(m&&e.key.toLowerCase()=="p"&&rt().p=="doc"){e.preventDefault();pdf(rt().id)}});
@@ -274,7 +274,7 @@ function theme(){document.documentElement.dataset.theme=S.set.theme;
 $("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
 $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
-$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.9.1 · планирование тренировок";
+$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.9.2 · планирование тренировок";
 $("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
 return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");
@@ -288,8 +288,12 @@ $("#redoBtn").innerHTML=ic("redo");$("#redoBtn").title="Повторить (Ctrl
 $("#clearBtn").innerHTML=ic("clear");$("#clearBtn").title="Очистить холст";
 $("#cancelBtn").innerHTML=ic("x","i s")+'<span class="bt">Отмена</span>';
 $("#okBtn").innerHTML=ic("check","i s")+"Готово";
-$("#rlBtn").innerHTML=ic("rl","i s");$("#rlBtn").title="−15°";
-$("#rrBtn").innerHTML=ic("rr","i s");$("#rrBtn").title="+15°";
+for(const [id,icon,label] of [["rlBtn","rl","Повернуть влево на 15°"],["rrBtn","rr","Повернуть вправо на 15°"]]){
+  const button=$("#"+id);
+  button.innerHTML=ic(icon);
+  button.title=label;
+  button.setAttribute("aria-label",label);
+}
 $("#delBtn").innerHTML=ic("trash");$("#delBtn").title="Удалить (Del)";
 bootLoad().then(function(st){
   S=st;
