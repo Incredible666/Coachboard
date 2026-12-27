@@ -13,7 +13,7 @@
 document.addEventListener("click",function(ev){
 var el=ev.target.closest("[data-a]");if(!el || !S)return;
 var a=el.dataset.a,id=el.dataset.id,i=+el.dataset.i,
-d=doc(),c,m,n,ix,rm,f,v,p,q,e2,j,nn,rv,mo,dy,dc,k,f2,fin;
+d=doc(),c,m,n,ix,rm,f,v,p,q,e2,j,nn,rv,mo,dy,dc,k,f2;
 function cd(){return d?d.cards.filter(function(x){return x.id==id})[0]:null}
 
 if(a=="theme"){S.set.theme=S.set.theme=="light"?"dark":"light";save();theme();if(rt().p=="set")render(1);return}
@@ -58,7 +58,8 @@ undot("Карточка удалена",function(){var dd=S.docs.filter(function
 if(a=="cdup"){c=cd();if(c){n=cl(c);n.id=uid();d.cards.splice(d.cards.indexOf(c)+1,0,n);save();render(1)}return}
 if(a=="cleft"||a=="cright"){if(!d)return;i=d.cards.map(function(x){return x.id}).indexOf(id);j=a=="cleft"?i-1:i+1;
 if(i<0||j<0||j>=d.cards.length)return;n=d.cards[i];d.cards[i]=d.cards[j];d.cards[j]=n;save();render(1);return}
-if(a=="cflip"){c=cd();if(c){c.dr=norm(c.dr);c.dr.or=c.dr.or=="h"?"v":"h";save();render(1)}return}
+if(a=="cflip"){c=cd();if(c){c.dr=norm(c.dr);Pitch.rotate(c.dr);save();
+const svg=$('.fdr[data-id="'+id+'"] svg');if(svg)svg.outerHTML=svgOf(c.dr)}return}
 if(a=="draw"){c=cd();if(c)eopen({k:"card",d:d.id,c:c.id},c.title);return}
 if(a=="cpick"){pick(id);return}
 if(a=="pkuse"){e2=S.ex.filter(function(x){return x.id==id})[0];c=d?d.cards.filter(function(x){return x.id==U.pick})[0]:null;
@@ -152,22 +153,16 @@ if(a=="e-col2"){E.c2=el.dataset.c;if(E.sel&&E.sel.t=="i"){push();E.sel.c2=E.c2}r
 if(a=="e-snap"){E.snap=!E.snap;eui();return}
 if(a=="e-rl"||a=="e-rr"){j=a=="e-rl"?-15:15;
 if(E.sel){push();E.sel.r=((E.sel.r||0)+j+360)%360}else E.rot=(E.rot+j+360)%360;eui();paint();return}
-if(a=="e-pitch"){push();E.dr.pitch=!E.dr.pitch;eui();paint();return}
-if(a=="e-flip"){push();E.dr.or=E.dr.or=="h"?"v":"h";
-E.dr.shapes.forEach(function(s2){var t2;
-if(s2.t=="p")s2.p.forEach(function(q2){t2=q2.x;q2.x=q2.y;q2.y=t2});
-else if(s2.a){t2=s2.a[0];s2.a[0]=s2.a[1];s2.a[1]=t2;t2=s2.b[0];s2.b[0]=s2.b[1];s2.b[1]=t2}
-else if(s2.w2!==undefined){t2=s2.x;s2.x=s2.y;s2.y=t2;t2=s2.w2;s2.w2=s2.h2;s2.h2=t2}
-else{t2=s2.x;s2.x=s2.y;s2.y=t2}
-s2.r=((s2.r||0)+90)%360});
-fit();eui();paint();return}
-if(a=="e-undo"){if(E.un.length){E.re.push(JSON.stringify(E.dr));E.dr=JSON.parse(E.un.pop());E.sel=null;eui();paint()}return}
-if(a=="e-redo"){if(E.re.length){E.un.push(JSON.stringify(E.dr));E.dr=JSON.parse(E.re.pop());E.sel=null;eui();paint()}return}
+if(a=="e-flip"){push();Pitch.rotate(E.dr);fit();eui();return}
+if(a=="e-undo" || a=="e-redo"){historyStep(a=="e-redo");return}
 if(a=="e-clear"){if(E.dr.shapes.length){push();E.dr.shapes=[];E.sel=null;eui();paint();toast("Очищено — Ctrl+Z вернёт","info")}return}
 if(a=="e-del"){if(E.sel){push();E.dr.shapes=E.dr.shapes.filter(function(s2){return s2!=E.sel});E.sel=null;eui();paint()}return}
-if(a=="e-cancel"){fin=function(){eclose();render(1);if(U.lib)ledit(U.lib)};
-if(E.ch){if(window.confirm("Отменить изменения схемы?"))fin()}else fin();return}
-if(a=="e-ok"){setT(cl(E.dr));save();eclose();render(1);if(U.lib)ledit(U.lib);toast("Схема сохранена");return}});
+if(a=="e-cancel"){
+  if(!E.ch || window.confirm("Отменить изменения схемы?"))eclose(false);
+  return;
+}
+if(a=="e-ok"){eclose(true);return}
+});
 
 /* ---------- ВВОД ТЕКСТА (автосохранение без перерисовки) ---------- */
 document.addEventListener("input",function(e){var t=e.target,b=t.dataset.b,k,d,c,p,x,m,g,dy,w;
@@ -256,10 +251,10 @@ if(i<0||j<0||i==j)return;var c=d.cards.splice(i,1)[0];d.cards.splice(j,0,c);U.dr
 document.addEventListener("keydown",function(e){
 var ty=/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName),m=e.ctrlKey||e.metaKey,K,s;
 if(E.on){
-if(m&&e.key.toLowerCase()=="z"){e.preventDefault();
-if(e.shiftKey){if(E.re.length){E.un.push(JSON.stringify(E.dr));E.dr=JSON.parse(E.re.pop());E.sel=null;eui();paint()}}
-else if(E.un.length){E.re.push(JSON.stringify(E.dr));E.dr=JSON.parse(E.un.pop());E.sel=null;eui();paint()}return}
-if(m&&e.key.toLowerCase()=="y"){e.preventDefault();if(E.re.length){E.un.push(JSON.stringify(E.dr));E.dr=JSON.parse(E.re.pop());E.sel=null;eui();paint()}return}
+if(m&&["z","y"].includes(e.key.toLowerCase())){
+  e.preventDefault();historyStep(e.shiftKey || e.key.toLowerCase()==="y");return;
+}
+if(e.key==="Escape"){e.preventDefault();eclose(true);return}
 if(ty)return;
 if((e.key=="Delete"||e.key=="Backspace")&&E.sel){e.preventDefault();push();E.dr.shapes=E.dr.shapes.filter(function(x){return x!=E.sel});E.sel=null;eui();paint();return}
 if(E.sel){
@@ -268,7 +263,6 @@ if(e.key=="+"||e.key=="="){e.preventDefault();push();scaleS(E.sel,1.12);eui();pa
 if(e.key=="-"){e.preventDefault();push();scaleS(E.sel,1/1.12);eui();paint();return}
 if(e.key.indexOf("Arrow")==0){e.preventDefault();s=e.shiftKey?10:2;push();
 mv(E.sel,e.key=="ArrowLeft"?-s:e.key=="ArrowRight"?s:0,e.key=="ArrowUp"?-s:e.key=="ArrowDown"?s:0);eui();paint();return}}
-if(e.key=="Escape"){e.preventDefault();setT(cl(E.dr));save();eclose();render(1);if(U.lib)ledit(U.lib);return}
 K={v:"cur",p:"p",l:"l",d:"d",a:"a",r:"r",o:"e",t:"t",s:"txt",x:"era",b:"ball",c:"cone",f:"player",m:"mannequin",g:"goalM",w:"ladder",h:"barrier",k:"pole"};
 if(!m&&K[e.key.toLowerCase()]){E.tool=K[e.key.toLowerCase()];E.sel=null;if(IK.indexOf(E.tool)>=0)E.size=INV[E.tool].ds;rail();eui();paint()}
 return}
@@ -280,11 +274,14 @@ function theme(){document.documentElement.dataset.theme=S.set.theme;
 $("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
 $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
-$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.8 · планирование тренировок";
+$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.9 · планирование тренировок";
 $("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
 return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");
-$("#pitchBtn").innerHTML=ic("pitch","i s")+'<span class="bt">Поле</span>';
+$("#pitchIcon").innerHTML=ic("pitch","i s");
+$("#pitchBtn").innerHTML=Object.entries(Pitch.names).map(([id,name])=>
+  '<option value="'+id+'">'+name+'</option>').join("");
+$("#flipBtn").title="Повернуть схему на 90°";
 $("#flipBtn").innerHTML=ic("rot","i s")+'<span class="bt">Поворот поля</span>';
 $("#undoBtn").innerHTML=ic("undo");$("#undoBtn").title="Отменить (Ctrl+Z)";
 $("#redoBtn").innerHTML=ic("redo");$("#redoBtn").title="Повторить (Ctrl+Y)";
@@ -308,4 +305,4 @@ bootLoad().then(function(st){
   $("#app").innerHTML='<div class="pn" role="alert"><h2>Не удалось открыть данные</h2>'+
     '<p>Проверьте доступ к хранилищу и версию приложения. Данные в браузере не заменены. Не очищайте хранилище.</p></div>';
 });
-addEventListener("resize",function(){if(E.on)fit()});
+addEventListener("resize",editorViewport);

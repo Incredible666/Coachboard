@@ -39,7 +39,7 @@ return '<div class="fcd" draggable="'+(PR?"false":"true")+'" data-dc="'+c.id+'">
 "</table></div></div>"+
 (PR?"":'<div class="fct">'+
 '<button data-a="draw" data-id="'+c.id+'">✎ схема</button>'+
-'<button data-a="cflip" data-id="'+c.id+'">⇄ поле</button>'+
+'<button title="Повернуть схему на 90°" data-a="cflip" data-id="'+c.id+'">↻ Повернуть</button>'+
 '<button data-a="cpick" data-id="'+c.id+'">↑ библиотека</button>'+
 '<button data-a="csave" data-id="'+c.id+'">↓ в библиотеку</button>'+
 '<button data-a="cleft" data-id="'+c.id+'"'+(ci==0?" disabled":"")+'>←</button>'+

@@ -11,11 +11,6 @@
    ============================================================ */
 "use strict";
 
-/* ---------- РАЗМЕРЫ ПОЛЯ ----------
-   Логические единицы: 1050×680 (105×68 м ×10).
-   or:"v" — вертикальная ориентация (680×1050), "h" — горизонтальная. */
-function DIM(d){return d.or=="h"?[1050,680]:[680,1050]}
-
 /* ---------- ПРЕОБРАЗОВАНИЯ ---------- */
 function tw(s,lx,ly){var a=(s.r||0)*Math.PI/180,k=s.s||1;
 return{x:s.x+(lx*Math.cos(a)-ly*Math.sin(a))*k,y:s.y+(lx*Math.sin(a)+ly*Math.cos(a))*k}}
@@ -56,6 +51,10 @@ b=bb0(s);return b&&x>=b.x-t&&x<=b.x+b.w+t&&y>=b.y-t&&y<=b.y+b.h+t}
 function hit(s,x,y){if(s.t=="i"||!s.r)return hit0(s,x,y);
 var b=bb0(s);if(!b)return false;
 var q=rotP(x,y,{x:b.x+b.w/2,y:b.y+b.h/2},-s.r*Math.PI/180);return hit0(s,q.x,q.y)}
+function endpoints(s){
+  const center=ctr0(s),angle=(s.r||0)*Math.PI/180;
+  return {a:rotP(...s.a,center,angle),b:rotP(...s.b,center,angle)};
+}
 function hnd(s){if(s.t=="i"){var d=INV[s.k]||INV.ball,k=s.s||1;
 return{rot:tw(s,0,-d.h/2-20/k),sc:tw(s,d.w/2+6/k,d.h/2+6/k)}}
 var b=bb(s);return{rot:{x:b.x+b.w/2,y:b.y-24},sc:{x:b.x+b.w+9,y:b.y+b.h+9}}}
@@ -71,22 +70,6 @@ else if(s.a){s.a[0]=c.x+(s.a[0]-c.x)*k;s.a[1]=c.y+(s.a[1]-c.y)*k;s.b[0]=c.x+(s.b
 else if(s.t=="x"){s.sz=cp(s.sz*k,6,120);s.x=c.x+(s.x-c.x)*k;s.y=c.y+(s.y-c.y)*k}
 else if(s.t=="i")s.s=cp(s.s*k,.3,4);
 else{s.w2*=k;s.h2*=k;s.x=c.x-s.w2/2;s.y=c.y-s.h2/2}}
-
-/* ---------- ПОЛЕ (без боковых прямоугольников) ---------- */
-function pitchG(){return '<rect width="1050" height="680" fill="#fff"/><g fill="none" stroke="#666" stroke-width="2.4"><rect x="28" y="28" width="994" height="624"/><path d="M525 28v624"/><circle cx="525" cy="340" r="73"/><rect x="28" y="179" width="132" height="322"/><rect x="890" y="179" width="132" height="322"/><rect x="28" y="267" width="44" height="146"/><rect x="978" y="267" width="44" height="146"/><path d="M123 288a66 66 0 010 104M927 288a66 66 0 000 104"/><path d="M28 40a12 12 0 0012-12M1022 40a12 12 0 01-12-12M28 640a12 12 0 0112 12M1022 640a12 12 0 00-12 12"/></g><g fill="#555"><circle cx="525" cy="340" r="3.5"/><circle cx="123" cy="340" r="3"/><circle cx="927" cy="340" r="3"/></g>'}
-function pitchC(x){x.fillStyle="#fff";x.fillRect(0,0,1050,680);
-x.strokeStyle="#666";x.lineWidth=2.4;x.strokeRect(28,28,994,624);
-x.beginPath();x.moveTo(525,28);x.lineTo(525,652);x.stroke();
-x.beginPath();x.arc(525,340,73,0,7);x.stroke();
-x.strokeRect(28,179,132,322);x.strokeRect(890,179,132,322);
-x.strokeRect(28,267,44,146);x.strokeRect(978,267,44,146);
-x.beginPath();x.arc(123,340,66,-.94,.94);x.stroke();
-x.beginPath();x.arc(927,340,66,Math.PI-.94,Math.PI+.94);x.stroke();
-x.beginPath();x.arc(28,28,12,0,Math.PI/2);x.stroke();
-x.beginPath();x.arc(1022,28,12,Math.PI/2,Math.PI);x.stroke();
-x.beginPath();x.arc(1022,652,12,Math.PI,Math.PI*1.5);x.stroke();
-x.beginPath();x.arc(28,652,12,Math.PI*1.5,Math.PI*2);x.stroke();
-x.fillStyle="#555";[[525,340,3.5],[123,340,3],[927,340,3]].forEach(function(a){x.beginPath();x.arc(a[0],a[1],a[2],0,7);x.fill()})}
 
 /* ---------- SVG-ОТРИСОВКА (миниатюры и печать) ---------- */
 function shG0(s){if(s.t=="i")return invG(s);
@@ -106,7 +89,7 @@ return""}
 function shG(s){if(s.t=="i"||!s.r)return shG0(s);var c=ctr0(s);
 return '<g transform="rotate('+s.r+" "+c.x+" "+c.y+')">'+shG0(s)+"</g>"}
 function svgOf(dr){var d=dr||{or:"v",pitch:true,shapes:[]},m=DIM(d),
-s=d.pitch?'<g transform="'+(d.or=="h"?"":"translate(680,0) rotate(90)")+'">'+pitchG()+"</g>":'<rect width="'+m[0]+'" height="'+m[1]+'" fill="#fff"/>';
+s='<rect width="'+m[0]+'" height="'+m[1]+'" fill="#fff"/>'+(d.pitch!==false?Pitch.svg(d):"");
 d.shapes.forEach(function(o){s+=shG(o)});
 return '<svg viewBox="0 0 '+m[0]+" "+m[1]+'" xmlns="http://www.w3.org/2000/svg">'+s+"</svg>"}
 
@@ -134,12 +117,28 @@ function shC(x,s){if(s.t=="i"||!s.r){shC0(x,s);return}
 var c=ctr0(s);x.save();x.translate(c.x,c.y);x.rotate(s.r*Math.PI/180);x.translate(-c.x,-c.y);shC0(x,s);x.restore()}
 
 /* ---------- СЦЕНА + РАМКА ВЫДЕЛЕНИЯ С РУЧКАМИ ---------- */
-function scene(x,d,sel,tmp){var m=DIM(d),b,h,k,hw,hh,c,t;
+function scene(x,d,sel,tmp,scale=1){var m=DIM(d),b,h,k,hw,hh,c,t;
 x.fillStyle="#fff";x.fillRect(0,0,m[0],m[1]);
-if(d.pitch){x.save();if(d.or!="h"){x.translate(680,0);x.rotate(Math.PI/2)}pitchC(x);x.restore()}
+if(d.pitch!==false)Pitch.paint(x,d);
 d.shapes.forEach(function(s){shC(x,s)});
 if(tmp)shC(x,tmp);
 if(!sel)return;
+if(sel.a){
+  const ends=endpoints(sel);
+  x.save();
+  x.setLineDash([]);
+  x.lineWidth=2/scale;
+  x.strokeStyle="#1436c8";
+  for(const key of ["a","b"]){
+    const p=ends[key];
+    x.fillStyle=key==="a"?"#aef03c":"#37c8ff";
+    x.beginPath();
+    x.arc(p.x,p.y,6/scale,0,2*Math.PI);
+    x.fill();x.stroke();
+  }
+  x.restore();
+  return;
+}
 x.strokeStyle="#1436c8";x.lineWidth=1.7;x.setLineDash([7,5]);
 if(sel.t=="i"){k=sel.s||1;hw=(INV[sel.k]||INV.ball).w/2+6/k;hh=(INV[sel.k]||INV.ball).h/2+6/k;
 c=[tw(sel,-hw,-hh),tw(sel,hw,-hh),tw(sel,hw,hh),tw(sel,-hw,hh)];
@@ -158,6 +157,7 @@ x.setLineDash([])}
    Сохраняет поворот каждого объекта и флаг установленных ворот. */
 function norm(d){var o={or:d&&d.or=="h"?"h":"v",pitch:!d||d.pitch!==false,dg:d&&d.dg?1:0,shapes:[]},i,s,c;
 if(!d||!Array.isArray(d.shapes))return o;
+if(Object.hasOwn(Pitch.names,d.field) && d.field!=="blank")o.field=d.field;
 for(i=0;i<d.shapes.length;i++){s=d.shapes[i];
 if(!s||"p l d a r e t x i".split(" ").indexOf(s.t)<0)continue;
 c={t:s.t,c:typeof s.c=="string"?s.c:BL,w:cp(+s.w||3,.5,30),r:((+s.r||0)%360+360)%360};
@@ -170,18 +170,9 @@ else if(s.a){if(!Array.isArray(s.a)||!Array.isArray(s.b))continue;c.a=s.a.map(Nu
 else if(s.t=="x"){c.x=+s.x||0;c.y=+s.y||0;c.tx=String(s.tx==null?"":s.tx).slice(0,40);c.sz=cp(+s.sz||22,8,80)}
 else{c.x=+s.x||0;c.y=+s.y||0;c.w2=+s.w2||0;c.h2=+s.h2||0}
 o.shapes.push(c)}
+Pitch.upgrade(o);
 return o}
 
-/* ---------- СТАЦИОНАРНЫЕ ВОРОТА ПО УМОЛЧАНИЮ ----------
-   Ставятся один раз (флаг dg), остаются обычными объектами:
-   их можно выделить, повернуть, увеличить или удалить. */
-function addGoals(dr){if(!dr||dr.dg)return;var v=dr.or!="h";
-dr.shapes=dr.shapes.filter(function(s){
-if(s.t!="i"||s.k.indexOf("goal")!==0)return true;
-return !(v?Math.abs(s.x-340)<70&&(s.y<150||s.y>900):Math.abs(s.y-340)<70&&(s.x<150||s.x>900))});
-(v?[I("goalL",340,16,{c:GY,s:.68}),I("goalL",340,1034,{c:GY,s:.68,r:180})]
-:[I("goalL",16,340,{c:GY,s:.68,r:270}),I("goalL",1034,340,{c:GY,s:.68,r:90})]).forEach(function(g){dr.shapes.unshift(g)});
-dr.dg=1}
 // При полном восстановлении проверяем параметры SVG без округления,
 // обрезки подписей и повторной установки ворот.
 function validShape(s){
