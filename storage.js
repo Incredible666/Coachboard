@@ -105,7 +105,7 @@ function normState(p){
   if(!validCollection(p.docs,validDoc) || !validCollection(p.ex,validCard) ||
      !validCollection(p.players) || !validCollection(p.views,v=>typeof v.q==="string") ||
      !validCollection(p.micro,validMicro) || !validCollection(p.meso,validMeso))return null;
-  if(!Themes.normalize(p))return null;
+  if(!Tactics.valid(p.club.tactics) || !Themes.normalize(p))return null;
   for(const card of [...p.ex,...p.docs.flatMap(d=>d.cards)])Pitch.upgrade(card.dr);
   p.v=DATA_VERSION;
   return p;

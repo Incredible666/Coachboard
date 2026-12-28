@@ -1,0 +1,172 @@
+"""Tactical board, club roster, pointer interactions and saved layouts."""
+import unittest
+
+from test_backups import BrowserCase
+
+
+class TacticalBoard(BrowserCase):
+    def setUp(self):
+        super().setUp()
+        self.page.click('[data-n="club"]')
+
+    def board(self):
+        self.page.click('[href="#club/tactics"]')
+        self.page.wait_for_selector('#tField')
+
+    def act(self, action):
+        self.page.click(f'[data-tactic="{action}"]')
+
+    def pick(self, kind, menu="formation"):
+        self.act(menu)
+        self.page.click(f'[data-preset="{kind}"]')
+
+    def data(self):
+        return self.page.evaluate("S.club.tactics")
+
+    def store(self, name, copy=False):
+        self.act("save")
+        self.page.fill("#tSave input", name)
+        self.page.click('#tSave [value=copy]' if copy else '#tSave .btn.p')
+        self.page.wait_for_selector('#tSave', state="detached")
+
+    def test_choose_players_change_formation_and_replace(self):
+        p = self.page
+        for i in [1, 5, 20]:
+            p.locator('[data-c=sel]').nth(i).check()
+        p.click('[data-a=to-board]')
+        p.wait_for_selector('#tField')
+        self.assertEqual(p.locator('.t-token.own').count(), 2)
+        self.assertEqual(p.locator('.t-token.keeper').count(), 1)
+        self.pick("4-4-2")
+        spots = self.data()["draft"]["spots"]
+        self.assertEqual(spots[1]["player"]["id"], self.state()["players"][1]["id"])
+        self.assertEqual([s["x"] for s in spots[1:5]], [26]*4)
+        p.click('[data-piece=p2]')
+        self.act("remove")
+        self.assertEqual(p.inner_text("#tCount"), "2 / 11")
+        p.fill('#tSearch', self.state()['players'][4]['name'])
+        p.click('[data-member]')
+        self.assertEqual(p.inner_text("#tCount"), "3 / 11")
+        p.fill('#tSearch', '')
+        for _ in range(8):
+            p.locator('[data-member][aria-pressed=false] b.own').first.click()
+        p.click('[data-piece=p3]')
+        sub = p.locator('[data-member][aria-pressed=false]').first
+        member = sub.get_attribute('data-member')
+        sub.click()
+        self.assertEqual(self.data()['draft']['spots'][3]['player']['id'], member)
+        self.assertEqual(p.inner_text("#tCount"), "11 / 11")
+
+    def test_drag_and_keyboard_persist(self):
+        self.board()
+        p = self.page
+        p.set_viewport_size({'width': 1190, 'height': 810})
+        field = p.locator('#tField').bounding_box()
+        p.hover('[data-piece=p1]')
+        p.mouse.down()
+        p.mouse.move(field['x'] + field['width']*.62, field['y'] + field['height']*.7, steps=6)
+        p.mouse.up()
+        p.press('[data-piece=p1]', 'ArrowRight')
+        p.wait_for_function('U.tm===null')
+        p.reload()
+        p.wait_for_selector('#tField')
+        pos = self.data()['draft']['spots'][1]
+        self.assertAlmostEqual(pos["x"], 63, delta=.5)
+        self.assertAlmostEqual(pos["y"], 70, delta=.5)
+        self.act('clear')
+        p.click('[data-a=cfyes]')
+        self.assertEqual(p.inner_text("#tCount"), "0 / 11")
+        self.assertEqual(len(self.state()['players']), 22)
+
+    def test_templates_independent_mirror_and_backup(self):
+        self.board()
+        p = self.page
+        self.pick("3-5-2")
+        self.store('Матч <1>')
+        self.pick("corner", "play")
+        self.act("rival")
+        before = self.data()['draft']
+        self.act("mirror")
+        after = self.data()['draft']
+        for key in ('spots', 'rivals'):
+            self.assertEqual([s['y'] for s in after[key]], [100-s['y'] for s in before[key]])
+        self.assertEqual(after['ball']['y'], 97)
+        self.store('Угловой', copy=True)
+        self.act('mirror')
+        p.reload()
+        p.wait_for_selector('#tField')
+        self.act("library")
+        p.locator("[data-open-board] strong", has_text="Угловой").click()
+        self.assertEqual(self.data()['draft'], after)
+        self.store('Угловой справа')
+        self.assertEqual(len(self.data()['saved']), 2)
+        self.act('library')
+        p.get_by_text('Матч <1>', exact=True).click()
+        self.assertEqual(self.data()['draft']['kind'], '3-5-2')
+        saved = self.data()
+        p.click('[data-n=set]')
+        copy = self.download()
+        self.assertEqual(copy['club']['tactics'], saved)
+        p.evaluate("delete S.club.tactics")
+        self.upload(copy)
+        self.confirm()
+        self.assertEqual(self.data(), saved)
+        p.click('[data-n=club]')
+        self.board()
+        self.act('library')
+        p.click('[data-delete-board="' + saved["active"] + '"]')
+        p.click('[data-a=cfyes]')
+        self.assertIsNone(self.data()['active'])
+        self.assertEqual(len(self.data()['saved']), 1)
+
+    def test_invalid_snapshots_and_old_clubs(self):
+        p = self.page
+        self.assertTrue(p.evaluate('!!normState(cl(S))'))
+        self.board()
+        self.store('Первая')
+        for change in ('t.draft.ball.x = -1', 't.saved[0].board.spots.pop()',
+                       't.draft.spots[1] = t.draft.spots[2]', 't.draft.kind = "__proto__"',
+                       't.saved[0].id = "<b>"', 't.draft.rivals = [{}]'):
+            self.assertTrue(p.evaluate("()=>{const data=cl(S), t=data.club.tactics;" +
+                                       change + ";return normState(data)===null}"))
+
+    def test_all_presets_keep_one_keeper_and_ten_outfield_players(self):
+        self.board()
+        p = self.page
+        self.assertEqual(p.locator(".t-token.keeper").count(), 1)
+        self.assertEqual(p.locator(".t-token.own").count(), 10)
+        initial = self.data()["draft"]["spots"]
+        for menu, expected in (("formation", 10), ("play", 6)):
+            self.act(menu)
+            choices = p.locator("[data-preset]").evaluate_all("els=>els.map(el=>el.dataset.preset)")
+            self.assertEqual(len(choices), expected)
+            p.click(".mo [data-a=mclose]")
+            for kind in choices:
+                self.pick(kind, menu)
+                draft = self.data()["draft"]
+                self.assertEqual(draft["kind"], kind)
+                self.assertEqual([s["player"] for s in draft["spots"]], [s["player"] for s in initial])
+                self.assertTrue(p.evaluate("!!normState(cl(S))"))
+
+    def test_tablet_touch_and_mobile_layout(self):
+        self.board()
+        p = self.page
+        p.set_viewport_size({'width': 1024, 'height': 720})
+        dev = p.context.new_cdp_session(p)
+        dev.send('Emulation.setTouchEmulationEnabled', {'enabled': True})
+        self.act('rival')
+        for key in ('p1', 'r0', 'ball'):
+            pos = p.locator('[data-piece='+key+']').bounding_box()
+            x, y = pos['x']+pos['width']/2, pos['y']+pos['height']/2
+            for event, dx in [('touchStart', 0), ('touchMove', -42), ('touchEnd', None)]:
+                dev.send('Input.dispatchTouchEvent', {'type': event, 'touchPoints':
+                         [] if dx is None else [{'x': x+dx, 'y': y+14}]})
+            end = p.locator('[data-piece='+key+']').bounding_box()
+            self.assertAlmostEqual(end['x'], pos['x']-42, delta=2)
+        for width in (360, 390, 768, 1280):
+            p.set_viewport_size({'width': width, 'height': 800})
+            self.assertTrue(p.evaluate("document.querySelector('#tactics').scrollWidth<=innerWidth"))
+
+
+if __name__ == "__main__":
+    unittest.main()

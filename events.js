@@ -73,6 +73,7 @@ d.roster.push({pid:uid(),name:nn,gk:false,was:true,not:false,grp:false,reh:false
 if(a=="rowdel"){if(!d)return;i=d.roster.map(function(x){return x.pid}).indexOf(id);if(i<0)return;
 rm=d.roster.splice(i,1)[0];save();render(1);
 undot("Игрок убран",function(){var dd=S.docs.filter(function(x){return x.id==d.id})[0];if(dd)dd.roster.splice(Math.min(i,dd.roster.length),0,rm)});return}
+if(a==="to-board")return Tactics.fromRoster();
 if(a=="padd"){S.players.push({id:uid(),name:el.dataset.gk=="1"?"Новый вратарь":"Новый игрок",gk:el.dataset.gk=="1",year:""});save();render(1);return}
 if(a=="gk"){p=S.players.filter(function(x){return x.id==id})[0];if(p){p.gk=!p.gk;save();render(1)}return}
 if(a=="pdel"){p=S.players.filter(function(x){return x.id==id})[0];if(!p)return;
@@ -274,7 +275,7 @@ function theme(){document.documentElement.dataset.theme=S.set.theme;
 $("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
 $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
-$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.9.2 · планирование тренировок";
+$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.10.0 · планирование тренировок";
 $("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
 return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");

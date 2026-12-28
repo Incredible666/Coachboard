@@ -115,12 +115,13 @@ return '<tr><td><input class="in" data-b="'+b+'name" value="'+es(w.name)+'"></td
 '</tbody></table><button class="btn sm" style="margin-top:10px" data-a="mweekadd" data-id="'+m.id+'">'+ic("plus","i s")+"Добавить неделю</button></div>"}
 
 /* ---------- СОСТАВ КЛУБА ---------- */
-function vClub(){var f=S.players.filter(function(p){return!p.gk}),g=S.players.filter(function(p){return p.gk}),n=Object.keys(U.sel).length;
+function vClub(){if(rt().id==="tactics")return Tactics.view();
+var f=S.players.filter(function(p){return!p.gk}),g=S.players.filter(function(p){return p.gk}),n=Object.keys(U.sel).length;
 function tb(a,t,ig){return '<div class="pn rv"><h4>'+t+" · "+a.length+'</h4><table class="pt"><thead><tr><th style="width:32px"></th><th>Игрок</th><th style="width:88px">Год</th><th style="width:110px">Амплуа</th><th style="width:50px"></th></tr></thead><tbody>'+
 a.map(function(p){return '<tr><td><input type="checkbox" class="ck" data-c="sel" data-id="'+p.id+'"'+(U.sel[p.id]?" checked":"")+'></td><td><input class="in" data-b="p|'+p.id+'|name" value="'+es(p.name)+'"></td><td><input class="in" data-b="p|'+p.id+'|year" value="'+es(p.year||"")+'" placeholder="2014"></td><td><button class="chip'+(p.gk?" on":"")+'" data-a="gk" data-id="'+p.id+'">'+(p.gk?"Вратарь":"Полевой")+'</button></td><td><button class="ib dg" data-a="pdel" data-id="'+p.id+'">'+ic("trash","i s")+"</button></td></tr>"}).join("")+
 '</tbody></table><button class="btn sm" style="margin-top:10px" data-a="padd" data-gk="'+(ig?1:0)+'">'+ic("plus","i s")+"Добавить</button></div>"}
-return '<div class="vh rv"><div><div class="ab t"></div><h2>Состав клуба</h2><div class="sub">Общий список — переносится в бланк при создании занятия</div></div><button class="btn p" data-a="padd">'+ic("plus","i s")+"Игрок</button></div>"+
-(n?'<div class="bb" style="margin-top:14px"><b>'+n+'</b> выбрано<button class="btn sm dg" data-a="bdel">'+ic("trash","i s")+'Удалить</button><button class="btn sm gh" data-a="bclr">Снять</button></div>':"")+
+return Tactics.tabs(false)+'<div class="vh rv"><div><div class="ab t"></div><h2>Состав клуба</h2><div class="sub">Общий список — переносится в бланк при создании занятия</div></div><button class="btn p" data-a="padd">'+ic("plus","i s")+"Игрок</button></div>"+
+(n?'<div class="bb" style="margin-top:14px"><b>'+n+'</b> выбрано<button class="btn sm p" data-a="to-board">На доску</button><button class="btn sm dg" data-a="bdel">'+ic("trash","i s")+'Удалить</button><button class="btn sm gh" data-a="bclr">Снять</button></div>':"")+
 '<div class="g g2" style="margin-top:15px">'+tb(f,"Полевые",0)+tb(g,"Вратари",1)+"</div>"}
 
 /* ---------- БИБЛИОТЕКА ---------- */
