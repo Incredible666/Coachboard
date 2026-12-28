@@ -124,14 +124,50 @@ return Tactics.tabs(false)+'<div class="vh rv"><div><div class="ab t"></div><h2>
 '<div class="g g2" style="margin-top:15px">'+tb(f,"Полевые",0)+tb(g,"Вратари",1)+"</div>"}
 
 /* ---------- БИБЛИОТЕКА ---------- */
-function vLib(){return '<div class="vh rv"><div><div class="ab a"></div><h2>Библиотека упражнений</h2><div class="sub">Готовые карточки: схема, описание, параметры, М.У.</div></div>'+
+function libraryFilters(){
+  if(!S.ex.length)return "";
+  const map=Themes.index(S.club.themes),branches=new Map();
+  for(const e of S.ex)for(const t of Themes.selected(e,map)){
+    for(const node of Themes.path(t,map)){
+      if(!branches.has(node.id))branches.set(node.id,
+        [Themes.kinds[node.kind],...Themes.path(node,map).map(n=>n.name)].join(" › "));
+    }
+  }
+  return '<div class="lib-filters"><input type="search" class="in" data-library-filter="q" placeholder="Поиск по названию, описанию или теме" aria-label="Поиск упражнений">'+
+    '<select class="in" data-library-filter="theme" aria-label="Фильтр по теме"><option value="">Все темы</option>'+
+    [...branches].sort((a,b)=>a[1].localeCompare(b[1],"ru")).map(([id,path])=>'<option value="'+id+'">'+es(path)+'</option>').join("")+
+    '</select></div><p class="topic-muted lib-empty" hidden>Упражнений не найдено</p>';
+}
+function filterLibrary(input){
+  const filters=input.closest(".lib-filters"),query=Themes.fold(filters.querySelector("input").value);
+  const theme=filters.querySelector("select").value;
+  const map=Themes.index(S.club.themes),items=new Map(S.ex.map(e=>[e.id,e]));
+  const scope=filters.parentElement;
+  let found=false;
+  for(const el of scope.querySelectorAll("[data-ex]")){
+    const e=items.get(el.dataset.ex),topics=Themes.selected(e,map);
+    const matches=!theme || topics.some(t=>Themes.path(t,map).some(n=>n.id===theme));
+    const text=[e.name,e.title,e.desc,...topics.map(t=>Themes.searchText(t,map))].join(" ");
+    el.hidden=!(matches && Themes.fold(text).includes(query));
+    if(!el.hidden)found=true;
+  }
+  scope.querySelector(".lib-empty").hidden=found;
+}
+function libraryTags(e,map){
+  if(!e.themeIds.length)return "";
+  const tags=Themes.selected(e,map).map(t=>Themes.caption(t,map));
+  return '<span class="lib-tags">'+tags.slice(0,3).map(text=>'<span class="tg">'+es(text)+'</span>').join("")+
+    (tags.length>3?'<span class="tg">+'+(tags.length-3)+'</span>':'')+'</span>';
+}
+
+function vLib(){const map=Themes.index(S.club.themes);return '<div class="vh rv"><div><div class="ab a"></div><h2>Библиотека упражнений</h2><div class="sub">Готовые карточки: схема, описание, параметры, М.У.</div></div>'+
 '<div style="display:flex;gap:7px;flex-wrap:wrap"><button class="btn" data-a="explib">'+ic("dl","i s")+'Экспорт</button><button class="btn" data-a="imp">'+ic("ul","i s")+'Импорт</button><button class="btn p" data-a="lnew">'+ic("plus","i s")+"Упражнение</button></div></div>"+
-'<div class="g g3" style="margin-top:15px">'+(S.ex.map(function(e,i){
-return '<article class="card pc rv" style="--d:'+Math.min(i*.04,.3)+'s"><h3>'+es(e.name||e.title)+'</h3>'+
+libraryFilters()+'<div class="g g3" style="margin-top:15px">'+(S.ex.map(function(e,i){
+return '<article data-ex="'+e.id+'" class="card pc rv" style="--d:'+Math.min(i*.04,.3)+'s"><h3>'+es(e.name||e.title)+'</h3>'+
 '<div class="th" data-a="ldraw" data-id="'+e.id+'" style="cursor:pointer;aspect-ratio:680/520" title="Открыть схему">'+svgOf(e.dr)+'</div>'+
 '<div class="mt"><span>'+ic("clock","i s")+es(e.p.total||"—")+"</span><span>"+ic("pen","i s")+e.dr.shapes.length+" объектов</span></div>"+
 '<p style="font-size:12px;color:var(--mu)">'+es(e.desc.slice(0,110))+"</p>"+
-'<div class="ca"><button class="btn sm" data-a="ledit" data-id="'+e.id+'">'+ic("edit","i s")+'Открыть</button><button class="btn sm" data-a="ldraw" data-id="'+e.id+'">'+ic("pen","i s")+'Схема</button><button class="ib dg" data-a="ldel" data-id="'+e.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")||
+libraryTags(e,map)+'<div class="ca"><button class="btn sm" data-a="ledit" data-id="'+e.id+'">'+ic("edit","i s")+'Открыть</button><button class="btn sm" data-a="ldraw" data-id="'+e.id+'">'+ic("pen","i s")+'Схема</button><button class="ib dg" data-a="ldel" data-id="'+e.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")||
 '<div class="empty">'+ic("lib","i x")+"<b>Библиотека пуста</b><span>Сохраните карточку из занятия или создайте новую.</span></div>")+"</div>"}
 
 /* ---------- НАСТРОЙКИ ---------- */
@@ -196,7 +232,7 @@ for(const line of tasks || []){
 }
 n.cards.forEach(function(x){addGoals(x.dr)});
 return n}
-function newDoc(){var c=S.club;U.draft={topicList:"docs",themeIds:[],prepTasks:{}};
+function newDoc(){var c=S.club;U.draft={topicList:"docs",stage:"Тренировочный",themeIds:[],prepTasks:{}};
 modal('<h3>Новое занятие</h3><p class="ms">Состав ('+S.players.length+' чел.) переносится в бланк автоматически</p><div class="mg">'+
 '<div class="f"><label>Дата</label><input class="in" type="date" id="nd" value="'+td()+'"></div>'+
 '<div class="f"><label>Возраст</label><select class="in" id="na">'+c.ages.map(function(a){return "<option"+(a=="U12"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div>"+
@@ -204,16 +240,17 @@ modal('<h3>Новое занятие</h3><p class="ms">Состав ('+S.players
 '<div class="f"><label>Время</label><input class="in" id="nt" value="15:30 – 17:00"></div>'+
 '<div class="f"><label>День по МЦ</label><input class="in" id="nm" value="MD-5"></div>'+
 '<div class="f"><label>Нагрузка</label><select class="in" id="nl">'+c.loads.map(function(a){return "<option"+(a=="Высокая"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div></div>"+
+'<div class="f"><label for="draftStage">Этап подготовки</label><select class="in" id="draftStage"><option>Тренировочный</option><option>Начальная подготовка</option><option>Совершенствование спортивного мастерства</option><option>Высшее спортивное мастерство</option></select></div>'+
 '<div id="draftThemes">'+TopicUI.panel("draft",U.draft)+'</div><div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn p" data-a="dcreate">'+ic("check","i s")+"Создать бланк</button></div>");
 }
 
 /* ---------- МОДАЛКИ БИБЛИОТЕКИ И СОСТАВА ---------- */
-function pick(cid){U.pick=cid;
-modal('<h3>Вставить из библиотеки</h3><p class="ms">Схема, описание, параметры и М.У. заменят содержимое карточки</p><div class="pl">'+
-(S.ex.map(function(e){return '<button class="pi" data-a="pkuse" data-id="'+e.id+'"><span class="th">'+svgOf(e.dr)+'</span><span style="flex:1;min-width:0"><b>'+es(e.name||e.title)+"</b><small>"+es(e.p.total||"—")+" · "+e.dr.shapes.length+" объектов</small></span>"+ic("plus","i s")+"</button>"}).join("")||'<div class="empty" style="padding:20px">Библиотека пуста</div>')+
+function pick(cid){U.pick=cid;const map=Themes.index(S.club.themes);
+modal('<h3>Вставить из библиотеки</h3><p class="ms">Содержимое и теги карточки заменятся. Порядок задач будет как в ТЗ.</p>'+libraryFilters()+'<div class="pl">'+
+(S.ex.map(function(e){return '<button class="pi" data-ex="'+e.id+'" data-a="pkuse" data-id="'+e.id+'"><span class="th">'+svgOf(e.dr)+'</span><span style="flex:1;min-width:0"><b>'+es(e.name||e.title)+"</b><small>"+es(e.p.total||"—")+" · "+e.dr.shapes.length+" объектов</small>"+libraryTags(e,map)+"</span>"+ic("plus","i s")+"</button>"}).join("")||'<div class="empty" style="padding:20px">Библиотека пуста</div>')+
 '</div><div class="ma"><button class="btn gh" data-a="mclose">Закрыть</button></div>')}
 function ledit(id){var e=S.ex.filter(function(x){return x.id==id})[0];if(!e)return;U.lib=id;
-modal("<h3>"+es(e.name||"Упражнение")+'</h3><p class="ms">Карточка библиотеки — вставляется в любое занятие</p><div class="mg"><div>'+
+modal("<h3>"+es(e.name||"Упражнение")+'</h3><p class="ms">Карточка библиотеки — вставляется в любое занятие</p><div id="libraryTopics">'+TopicUI.panel("ex",e)+'</div><div class="mg"><div>'+
 '<div class="th" data-a="ldraw" data-id="'+e.id+'" style="cursor:pointer;aspect-ratio:680/1050;max-height:330px">'+svgOf(e.dr)+'</div>'+
 '<button class="btn sm p" style="width:100%;justify-content:center;margin-top:8px" data-a="ldraw" data-id="'+e.id+'">'+ic("pen","i s")+'Рисовать схему</button></div>'+
 '<div style="display:flex;flex-direction:column;gap:10px">'+

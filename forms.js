@@ -37,6 +37,7 @@ return '<div class="fcd" draggable="'+(PR?"false":"true")+'" data-dc="'+c.id+'">
 '<tr><td class="lab fc" style="height:'+(PR?"15mm":"18mm")+'">М.У.</td><td>'+F(c.mu,"c|"+c.id+"|mu",1,PR?4:5)+"</td></tr>"+
 "</table></div></div>"+
 (PR?"":'<div class="fct">'+
+'<button data-a="rankCard" data-id="'+c.id+'" title="Приоритеты и теги упражнения">Темы'+(c.themeIds.length?' · '+c.themeIds.length:'')+(c.taskOrder?' · свой порядок':'')+'</button>'+
 '<button data-a="draw" data-id="'+c.id+'">✎ схема</button>'+
 '<button title="Повернуть схему на 90°" data-a="cflip" data-id="'+c.id+'">↻ Повернуть</button>'+
 '<button data-a="cpick" data-id="'+c.id+'">↑ библиотека</button>'+

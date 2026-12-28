@@ -13,7 +13,7 @@ var PAR=[["key","Key Players"],["phase","Фаза игры"],["total","Обще�
 var AN=[["struct","Структура (инвентарь, организация)"],["coop","Взаимодействие тренеров"],["disc","Дисциплина"],["match","Соответствие теме занятия|Соотв. задаче"],["means","|Подбор средств"],["coach","Коучинг (стоп-кадр, примеры, понимание задачи игроками)"],["real","Реалистичность (футбольно ли?)"],["int","Интенсивность"],["benefit","Польза для игроков (научились ли, получили ли удовольствие)"]];
 
 /* ---------- КОНСТРУКТОРЫ ЗАПИСЕЙ ---------- */
-function nc(t){return{id:uid(),title:t,desc:"",mu:"",p:{key:"",phase:"",total:"",series:"",reps:"",pause:"",pchar:"",vol:"",int:""},dr:{or:"v",pitch:true,dg:0,shapes:[]}}}
+function nc(t){return{id:uid(),themeIds:[],title:t,desc:"",mu:"",p:{key:"",phase:"",total:"",series:"",reps:"",pause:"",pchar:"",vol:"",int:""},dr:{or:"v",pitch:true,dg:0,shapes:[]}}}
 // Дата без часового пояса обозначает местный календарный день.
 function microDate(start,offset){
   const day=new Date(start+"T12:00:00");

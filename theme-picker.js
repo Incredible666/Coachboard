@@ -17,7 +17,9 @@ var TopicUI=(()=>{
   }
 
   function editTask(field,record,kind){
+    const hadText=!!record.prepTasks[kind]?.trim();
     record.prepTasks[kind]=field.value;
+    if(hadText!==!!field.value.trim())Priorities.refresh(record,field);
     if(field.value.trim() || !record.themeIds.length)return;
     const map=Themes.index(S.club.themes);
     const ids=record.themeIds.filter(id=>map.get(id).kind!==kind);
@@ -36,14 +38,16 @@ var TopicUI=(()=>{
   function taskFields(d,draft=false){
     const groups=Themes.grouped(d);
     let html="";
-    for(const [key,title] of Object.entries(kinds)){
+    const order=Themes.taskOrder(d);
+    for(const key of order){
+      const title=kinds[key],main=key===order[0];
       const text=d.prepTasks[key] || "";
       if(PR){
-        if(text)html+='<div class="prep-line"><b>'+title+'</b><span>'+es(text)+'</span></div>';
+        if(text.trim())html+='<div class="prep-line"><b>'+(main?"Главная · ":"")+title+'</b><span>'+es(text)+'</span></div>';
         continue;
       }
       const binding=draft?"draft|"+key:"s|prepTasks."+key;
-      html+='<div class="prep-line"><b>'+title+'</b>'+
+      html+='<div class="prep-line'+(main?' primary-task':'')+'" data-task="'+key+'"><b>'+title+'</b>'+
         '<textarea class="fi l" rows="1" data-b="'+binding+'" aria-label="'+title+
         ' задача" placeholder="Ввести задачу">'+es(text)+'</textarea>'+
         '<button type="button" class="prep-pick" data-a="taskTopics" data-id="'+(d.id||"")+'" data-kind="'+key+
@@ -94,6 +98,7 @@ var TopicUI=(()=>{
     const pending=list==="docs" && record.tasks.filter(t=>t.trim()).length;
     return '<section class="topic-panel"><div class="topic-head"><strong>'+ic("mark","i s")+(draft?"Задачи ТЗ":panelTitle(list))+
       (count?' <span class="tg">'+count+'</span>':"")+'</strong>'+
+      (draft || list==="docs"?'<button type="button" class="btn sm" data-a="rankTasks" data-id="'+(record.id||"")+'">Приоритеты</button>':"")+
       (pending?'<button class="btn sm gh" data-a="transferTasks">Перенести прежние задачи ('+pending+')</button>':"")+
       '<button type="button" class="btn sm" data-a="topics" data-list="'+list+'" data-id="'+(record.id||"")+'">'+
       pickLabel(count)+'</button></div>'+
@@ -121,11 +126,26 @@ var TopicUI=(()=>{
       (flank?arrow(40)+arrow(140):arrow(90))+'</svg>';
   }
 
-  function open(list,id,initialKind){
+  function open(list,id,initialKind,context){
     const source=S,manage=list==="catalog";
-    const target=manage?null:list==="draft"?U.draft:S[list].find(r=>r.id===id);
-    const items=S.club.themes.slice(),map=Themes.index(items);
+    const target=manage?null:context?context.edit:list==="draft"?U.draft:S[list].find(r=>r.id===id);
+    const items=(context?.edit.items || S.club.themes).slice(),map=Themes.index(items);
+    const settings=context?.edit.set || S.set;
+    const favorites=new Set(settings.favoriteTopics || []);
+    const recent=settings.recentTopics || [];
+    const session=context?Themes.taskOrder(context.d).flatMap(k=>context.d.themeIds.filter(id=>map.get(id).kind===k)):[];
+    const shortcuts={...(session.length?{session:"Из ТЗ"}:{}),favorite:"Избранные",recent:"Недавние"};
+    let shortcut=session.length?"session":"";
     const picked=new Set(target?.themeIds || []);
+    const sessionTasks=list==="docs" || (list==="draft" && target.topicList==="docs");
+    // У задач ТЗ перемещаем тему только внутри её вида подготовки.
+    function previous(id){
+      const ids=[...picked],at=ids.indexOf(id);
+      for(let i=at-1;i>=0;i--){
+        if(!sessionTasks || map.get(ids[i]).kind===map.get(id).kind)return i;
+      }
+      return -1;
+    }
     const first=[...picked].map(id=>map.get(id)).find(t=>!initialKind || t.kind===initialKind);
     let kind=initialKind || first?.kind || "tactical",folder=first?.parentId || null;
     let ball="",filters={...facets.get(first?.id)};
@@ -150,7 +170,7 @@ var TopicUI=(()=>{
       '<div id="topicControls"></div><div id="topicResults"></div></div></div>'+
       '<div id="topicChosen"></div><div class="topic-actions">'+
       '<button class="btn gh" data-cmd="cancel">Отмена</button>'+
-      '<button class="btn p" data-cmd="apply">'+ic("check","i s")+'Сохранить</button></div>';
+      '<button class="btn p" data-cmd="apply">'+ic("check","i s")+(context?'Применить':'Сохранить')+'</button></div>';
 
     const search=$("#topicSearch"),controls=$("#topicControls"),results=$("#topicResults");
     function controlsFor(rows){
@@ -177,7 +197,9 @@ var TopicUI=(()=>{
       const main=open?check+'<button type="button" class="topic-folder" data-cmd="folder" data-key="'+t.id+'">'+
         ic("folder")+title+badge(t.ball)+ic("chevron","i s")+'</button>':
         '<label>'+check+title+badge(t.ball)+'</label>';
-      return '<div class="topic-row">'+main+(!facets.has(t.id)?
+      const favorite='<button class="ib topic-star" data-cmd="favorite" data-key="'+t.id+'" aria-pressed="'+favorites.has(t.id)+
+        '" aria-label="Избранное · '+es(name)+'" title="Избранное">'+(favorites.has(t.id)?"★":"☆")+'</button>';
+      return '<div class="topic-row">'+main+favorite+(!facets.has(t.id)?
         '<button class="ib" data-cmd="child" data-key="'+t.id+'" title="Добавить подтему" aria-label="Добавить подтему к '+es(name)+'">'+ic("plus","i s")+'</button>':"")+'</div>';
     }
     function breadcrumbs(){
@@ -196,21 +218,24 @@ var TopicUI=(()=>{
       }
       chosen.innerHTML='<b>Выбрано · '+picked.size+'</b>'+[...picked].map(id=>{
         const t=map.get(id);
-        return '<button data-cmd="remove" data-key="'+id+'" title="Убрать тему">'+
-          es(caption(t,map))+badge(t.ball)+ic("x","i s")+'</button>';
+        const text=es(caption(t,map));
+        const up=(sessionTasks || list==="card" || list==="ex") && previous(id)>=0?
+          '<button data-cmd="earlier" data-key="'+id+'" aria-label="Повысить приоритет · '+text+'" title="Повысить приоритет">↑</button>':"";
+        return '<span class="picked-tag">'+up+'<button data-cmd="remove" data-key="'+id+'" title="Убрать тему">'+
+          text+badge(t.ball)+ic("x","i s")+'</button></span>';
       }).join("");
     }
 
     function draw(){
       const query=fold(search.value);
       controls.parentNode.scrollTop=0;
-      $("#topicKinds").innerHTML=Object.entries(kinds).map(([k,title])=>
-        '<button data-cmd="kind" data-key="'+k+'" aria-pressed="'+(k===kind && !query)+'">'+title+'</button>').join("");
+      $("#topicKinds").innerHTML=Object.entries({...shortcuts,...kinds}).map(([k,title])=>
+        '<button data-cmd="kind" data-key="'+k+'" aria-pressed="'+(k===(shortcut || kind) && !query)+'">'+title+'</button>').join("");
       $("#ballFilter").innerHTML=["","М+","М-"].map(b=>'<button class="chip'+(ball===b?' on':'')+
         '" data-cmd="ball" data-key="'+b+'" aria-pressed="'+(ball===b)+'" title="'+
         (b?b==="М+"?"С мячом":"Без мяча":"Любое владение")+'">'+(b||"Все")+'</button>').join("");
-      const current=folder && !query?map.get(folder):null;
-      controls.innerHTML='<div class="topic-head">'+(query?'<strong>Поиск по справочнику</strong>':breadcrumbs())+
+      const current=folder && !query && !shortcut?map.get(folder):null;
+      controls.innerHTML='<div class="topic-head">'+(query?'<strong>Поиск по справочнику</strong>':shortcut?'<strong>'+shortcuts[shortcut]+'</strong>':breadcrumbs())+
         '<button class="btn sm" data-cmd="new">'+ic("plus","i s")+(current?"Своя подтема":"Своя тема")+'</button></div>';
       let rows;
       if(query){
@@ -220,6 +245,9 @@ var TopicUI=(()=>{
           const text=Themes.searchText(t,map);
           return words.every(w=>text.includes(w));
         });
+      }else if(shortcut){
+        const ids=shortcut==="session"?session:shortcut==="favorite"?[...favorites]:recent;
+        rows=ids.map(id=>map.get(id)).filter(t=>t && (!ball || t.ball===ball));
       }else{
         // Показываем только ближайший уровень. Фильтр владения оставляет
         // доступ к папкам, если флаг есть хотя бы у одной из подтем.
@@ -231,8 +259,8 @@ var TopicUI=(()=>{
         const variants=controlsFor(rows.filter(t=>facets.has(t.id)));
         if(variants.length)rows=[...variants,...rows.filter(t=>!facets.has(t.id))];
       }
-      results.innerHTML=rows.map(t=>row(t,!!query)).join("") || '<p class="topic-muted">Тем не найдено</p>';
-      if(!query && ["attack","defence"].includes(folder) && rows[0] && facets.has(rows[0].id)){
+      results.innerHTML=rows.map(t=>row(t,!!query || !!shortcut)).join("") || '<p class="topic-muted">Тем не найдено</p>';
+      if(!query && !shortcut && ["attack","defence"].includes(folder) && rows[0] && facets.has(rows[0].id)){
         results.insertAdjacentHTML("beforeend",pitch(rows[0]));
       }
       results.scrollTop=0;
@@ -275,6 +303,7 @@ var TopicUI=(()=>{
         }
         items.push(t);map.set(t.id,t);register(t);
         if(!manage)picked.add(t.id);
+        shortcut="";
         folder=t.parentId;
         filters={};ball="";search.value="";
         draw();
@@ -300,9 +329,29 @@ var TopicUI=(()=>{
       if(!button)return;
       const {cmd,key}=button.dataset;
       if(cmd==="cancel"){dialog.close();return}
-      if(cmd==="new"){create(search.value?null:map.get(folder));return}
+      if(cmd==="earlier"){
+        const ids=[...picked],i=ids.indexOf(key),j=previous(key);
+        if(j>=0){
+          [ids[i],ids[j]]=[ids[j],ids[i]];
+          picked.clear();
+          ids.forEach(id=>picked.add(id));
+          selection();
+        }
+        return;
+      }
+      if(cmd==="favorite"){
+        if(favorites.has(key))favorites.delete(key);else favorites.add(key);
+        if(shortcut==="favorite" && !search.value)draw();
+        else{
+          button.setAttribute("aria-pressed",favorites.has(key));
+          button.textContent=favorites.has(key)?"★":"☆";
+        }
+        return;
+      }
+      if(cmd==="new"){create(search.value || shortcut?null:map.get(folder));return}
       if(cmd==="child"){create(map.get(key));return}
       if(cmd==="folder"){
+        shortcut="";
         folder=key || null;
         if(folder)kind=map.get(folder).kind;
         search.value="";
@@ -312,12 +361,21 @@ var TopicUI=(()=>{
         if($("#topicCreate")){$("#topicCreate").requestSubmit();return}
         if(source!==S){dialog.close();toast("Данные обновились. Откройте справочник снова.","err");return}
         const added=items.length!==S.club.themes.length;
-        const selection=list==="docs" || (list==="draft" && target.topicList==="docs")?
+        const selection=sessionTasks?
           Themes.withTopics(target,[...picked],map):{themeIds:[...picked]};
+        const set={...settings,favoriteTopics:[...favorites]};
+        const fresh=[...picked].filter(id=>!target?.themeIds.includes(id)).reverse();
+        if(fresh.length)set.recentTopics=[...new Set([...fresh,...recent])].slice(0,20);
+        if(context){
+          Object.assign(context.edit,{...selection,items,set});
+          dialog.close();
+          context.draw();
+          return;
+        }
         const changes=target && list!=="draft"?{...selection,upd:Date.now()}:null;
-        if(added || changes){
+        if(added || changes || fresh.length || JSON.stringify(set.favoriteTopics)!==JSON.stringify(settings.favoriteTopics || [])){
           // Окно закрывается только после записи. При ошибке черновик доступен для повтора.
-          const next={...S,club:{...S.club,themes:items}};
+          const next={...S,set,club:{...S.club,themes:items}};
           if(changes)next[list]=S[list].map(record=>record===target?{...record,...changes}:record);
           if(typeof CB_CLOUD!=="undefined" && CB_CLOUD.cfg().bin)next.updAll=Date.now();
           dialog.inert=true;
@@ -329,6 +387,7 @@ var TopicUI=(()=>{
           }
           if(source!==S){dialog.close();return}
           S.club.themes=items;
+          S.set=set;
           if(changes)Object.assign(target,changes);
           if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
           fst();
@@ -337,12 +396,16 @@ var TopicUI=(()=>{
         if(list==="draft"){
           Object.assign(target,selection);
           $("#draftThemes").innerHTML=panel(list,target);
+        }else if(list==="ex"){
+          $("#libraryTopics").innerHTML=panel(list,target);
         }else render(1);
         return;
       }
       if(cmd==="remove")picked.delete(key);
       if(cmd==="kind"){
-        search.value="";kind=key;ball="";folder=null;
+        shortcut=Object.hasOwn(shortcuts,key)?key:"";
+        if(!shortcut)kind=key;
+        search.value="";ball="";folder=null;
         filters={};
       }
       if(cmd==="ball"){

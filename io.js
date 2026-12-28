@@ -65,6 +65,8 @@ a.href=u;a.download=n;a.click();setTimeout(function(){URL.revokeObjectURL(u)},30
 /* ---------- САНИТАЙЗ ПРИ ИМПОРТЕ ---------- */
 function sCard(r){if(!r||typeof r!="object")return null;
 var c=nc(String(r.title||"Упражнение").slice(0,120));
+if(r.themeIds!==undefined)c.themeIds=r.themeIds;
+if(r.taskOrder!==undefined)c.taskOrder=r.taskOrder;
 c.desc=String(r.desc||"").slice(0,4000);c.mu=String(r.mu||"").slice(0,4000);
 c.dr=norm(r.dr);addGoals(c.dr);
 PAR.forEach(function(p){c.p[p[0]]=String((r.p&&r.p[p[0]])||"").slice(0,120)});
@@ -145,6 +147,9 @@ async function imp(f){
     if(data.format==="cb.lib" && Array.isArray(data.items)){
       items=data.items.map(sCard);
       if(!items.length || !validCollection(items,validCard))throw new Error();
+      const themes=Themes.importLib(data.themes===undefined?[]:data.themes,items);
+      if(!themes)throw new Error();
+      S.club.themes=themes;
       S.ex=S.ex.concat(items);
     }else if(data.format==="cb.docs" && Array.isArray(data.docs)){
       items=data.docs.map(sDoc);

@@ -7,7 +7,7 @@ var Themes=(()=>{
     mental:"Психологическая", theory:"Теоретическая"
   };
   const labels={docs:"Темы занятия",micro:"Темы микроцикла",meso:"Темы мезоцикла",
-    annual:"Темы годового плана",draft:"Темы занятия",catalog:"Справочник тем"};
+    annual:"Темы годового плана",draft:"Темы занятия",catalog:"Справочник тем",card:"Темы упражнения",ex:"Темы упражнения"};
   const base=[], facets=new Map();
   function add(id,kind,name,parentId=null,ball=""){
     base.push({id,kind,name,parentId,ball});
@@ -133,14 +133,27 @@ var Themes=(()=>{
     }
     return {themeIds,prepTasks,taskFormat:1};
   }
+  // У упражнения без своего порядка приоритеты меняются вместе с ТЗ.
+  // Пустая строка не может вытеснить заполненную задачу с первого места.
+  function taskOrder(doc,order=doc.taskOrder){
+    const initial=/начальн|^нп(?:$|[\s\d-])/i.test(String(doc.stage || "").trim());
+    const preset=initial?["technical","physical","tactical"]:["tactical","technical","physical"];
+    const keys=order || [...preset,"mental","theory"];
+    const filled=k=>!!doc.prepTasks[k]?.trim();
+    return keys.slice().sort((a,b)=>Number(filled(b))-Number(filled(a)));
+  }
   function taskLines(doc){
-    return Object.entries(kinds).filter(([k])=>doc.prepTasks[k])
-      .map(([k,title])=>title+" · "+doc.prepTasks[k]);
+    return taskOrder(doc).filter(k=>doc.prepTasks[k]?.trim())
+      .map(k=>kinds[k]+" · "+doc.prepTasks[k]);
+  }
+  function validOrder({taskOrder:order}){
+    return order===undefined || (Array.isArray(order) && order.length===Object.keys(kinds).length &&
+      Object.keys(kinds).every(k=>order.includes(k)));
   }
 
   // Полный снимок всегда получает актуальный встроенный справочник.
   // При переносе отдельных ТЗ достаточно добавить используемые ветви.
-  function merge(existing,extras,docs,partial){
+  function merge(existing,extras,docs,partial,ex=[]){
     const items=existing.slice(),map=index(items),remap=new Map();
     if(!Array.isArray(extras))return null;
     for(const raw of extras){
@@ -167,11 +180,14 @@ var Themes=(()=>{
     for(const d of docs){
       if(d.prepTasks===undefined)d.prepTasks={};
       if(!isRecord(d.prepTasks) || !Object.values(d.prepTasks).every(v=>typeof v==="string"))return null;
-      if(!references(d,map,remap))return null;
+      if(!validOrder(d) || !references(d,map,remap))return null;
       // До появления taskFormat в prepTasks сохранялись только уточнения к выбранным темам.
       if(d.taskFormat===undefined){
         Object.assign(d,withTopics({...d,themeIds:[]},d.themeIds,map));
       }
+    }
+    for(const card of [...ex,...docs.flatMap(d=>d.cards)]){
+      if(!validOrder(card) || !references(card,map,remap))return null;
     }
     return items;
   }
@@ -182,25 +198,34 @@ var Themes=(()=>{
     return record.themeIds.every(id=>map.has(id));
   }
   function normalize(state){
-    const items=merge(cl(base),state.club.themes===undefined?[]:state.club.themes,state.docs,false);
+    const items=merge(cl(base),state.club.themes===undefined?[]:state.club.themes,state.docs,false,state.ex);
     if(!items)return false;
     state.club.themes=items;
+    const map=index(items);
+    for(const key of ["favoriteTopics","recentTopics"]){
+      if(state.set[key]===undefined)continue;
+      const prefs={themeIds:state.set[key]};
+      if(!references(prefs,map))return false;
+      state.set[key]=prefs.themeIds;
+    }
     if(state.annual===undefined)state.annual=[];
     if(!validCollection(state.annual,a=>Number.isInteger(a.year) && typeof a.age==="string" &&
       [a.name,a.goals].every(value=>value===undefined || typeof value==="string")))return false;
-    const map=index(items);
     return [...state.micro,...state.meso,...state.annual].every(m=>references(m,map));
   }
-  function exportDocs(docs){
+  function usedThemes(records){
     const map=index(S.club.themes),used=new Set();
-    for(const d of docs){
+    for(const d of records){
       for(const topic of selected(d,map)){
         for(const item of path(topic,map))used.add(item.id);
       }
     }
-    const themes=S.club.themes.filter(t=>!builtin.has(t.id) && used.has(t.id));
-    return {format:"cb.docs",v:DATA_VERSION,docs,themes};
+    return S.club.themes.filter(t=>!builtin.has(t.id) && used.has(t.id));
+  }
+  function exportDocs(docs){
+    return {format:"cb.docs",v:DATA_VERSION,docs,themes:usedThemes([...docs,...docs.flatMap(d=>d.cards)])};
   }
   return {kinds,labels,facets,index,fold,clean,same,path,caption,searchText,selected,grouped,withTopics,taskLines,
-    normalize,exportDocs,importDocs:(extras,docs)=>merge(S.club.themes,extras,docs,true)};
+    taskOrder,normalize,exportDocs,usedThemes,importLib:(extras,ex)=>merge(S.club.themes,extras,[],true,ex),
+    importDocs:(extras,docs)=>merge(S.club.themes,extras,docs,true)};
 })();
