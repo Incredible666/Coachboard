@@ -46,9 +46,9 @@ n.themeIds=U.draft.themeIds;n.prepTasks=U.draft.prepTasks;S.docs.unshift(n);save
 if(a=="pdf"){pdf(id);return}
 if(a=="dexp"){p=S.docs.filter(function(x){return x.id==id})[0];if(p)dl("tz-"+p.date+"-"+p.age+".json",Themes.exportDocs([p]));return}
 if(a=="ddup"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
-q=cl(p);q.id=uid();q.upd=Date.now();q.cards.forEach(function(x){x.id=uid()});S.docs.unshift(q);save();render(1);toast("Занятие продублировано");return}
+q=cl(p);q.id=uid();q.eventStatus="plan";q.upd=Date.now();q.cards.forEach(function(x){x.id=uid()});S.docs.unshift(q);save();render(1);toast("Занятие продублировано");return}
 if(a=="ddel"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
-conf("Удалить занятие?",p.age+" · "+sd(p.date),"Удалить",function(){
+conf("Удалить занятие вместе с конспектом?",p.age+" · "+sd(p.date),"Удалить",function(){
 var relink=detachLinks(S.micro.flatMap(m=>m.days),"docId",p.id);
 ix=S.docs.indexOf(p);rm=S.docs.splice(ix,1)[0];save();
 if(rt().p=="doc")location.hash="#docs";else render(1);
@@ -282,7 +282,7 @@ $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
 document.title=RELEASE.title;
 $("#footIco").innerHTML=ic("ball","i s")+" "+es(RELEASE.title);
-$("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
+$("#nav").innerHTML=[["docs","board","Тренировки"],["calendar","calendar","Календарь"],["matches","ball","Матчи"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
 return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");
 $("#pitchIcon").innerHTML=ic("pitch","i s");

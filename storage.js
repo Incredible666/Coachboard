@@ -60,7 +60,7 @@ function validCard(card){
 }
 
 function validDoc(d){
-  return typeof d.age==="string" && validDateField(d.date) &&
+  return Calendar.validDoc(d) && typeof d.age==="string" && validDateField(d.date) &&
     Array.isArray(d.tasks) && d.tasks.every(t=>typeof t==="string") &&
     Array.isArray(d.roster) && d.roster.every(r=>isRecord(r) && validId(r.pid)) &&
     isRecord(d.an) && validCollection(d.cards,validCard);
@@ -104,6 +104,7 @@ function normState(p){
   if(!validCollection(p.docs,validDoc) || !validCollection(p.ex,validCard) ||
      !validCollection(p.players) || !validCollection(p.views,v=>typeof v.q==="string") ||
      !validCollection(p.micro,validMicro) || !validCollection(p.meso,validMeso))return null;
+  if(!Calendar.valid(p.club.schedule) || !Depth.valid(p.club,p.players))return null;
   if(!Tactics.valid(p.club.tactics) || !Themes.normalize(p))return null;
   for(const card of [...p.ex,...p.docs.flatMap(d=>d.cards)])Pitch.upgrade(card.dr);
   p.v=DATA_VERSION;

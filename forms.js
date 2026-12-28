@@ -106,7 +106,7 @@ return '<tr><td class="mc-lab">'+k[1]+"</td>"+cells(function(d,i){return '<td cl
 ["volume|Объем","theory|Теоретические занятия"].map(function(f){var k=f.split("|");
 return '<tr><td class="mc-lab">'+k[1]+"</td>"+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'">'+mIn(d[k[0]],"mi|"+m.id+"|d|"+i+"|"+k[0])+"</td>"})+"</tr>"}).join("")+
 '<tr><td class="mc-lab">Задачи:</td>'+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'" style="vertical-align:top">'+mIn(d.tasks,"mi|"+m.id+"|d|"+i+"|tasks",1)+"</td>"})+"</tr>";
-if(!MP){var opts=S.docs.slice().sort(function(a,b){return (b.date||"").localeCompare(a.date||"")});
+if(!MP){rows+=Calendar.microRow(m);var opts=S.docs.slice().sort(function(a,b){return (b.date||"").localeCompare(a.date||"")});
 rows+='<tr class="mc-app"><td class="mc-lab" style="background:#f0f0f0">Тренировка<br>(связь с конспектом)</td>'+cells(function(d,i){
 return '<td><select class="mc-sel" data-b="mi|'+m.id+"|d|"+i+'|docId"><option value="">— нет —</option>'+
 opts.map(function(o){return '<option value="'+o.id+'"'+(d.docId==o.id?" selected":"")+">"+sd(o.date)+" · "+es(o.age)+"</option>"}).join("")+"</select>"+

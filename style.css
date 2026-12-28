@@ -49,7 +49,7 @@ header{position:fixed;inset:0 0 auto;z-index:70;height:60px;background:color-mix
 .lg em{font-style:normal;color:var(--li)}
 nav{display:flex;gap:3px;overflow-x:auto;scrollbar-width:none}
 nav::-webkit-scrollbar{display:none}
-nav a{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;color:var(--mu);white-space:nowrap;border:1px solid transparent;transition:.16s}
+nav a{display:flex;align-items:center;gap:7px;padding:8px 12px;border-radius:10px;font-size:13px;font-weight:700;color:var(--mu);white-space:nowrap;border:1px solid transparent;transition:background .16s,color .16s}
 nav a:hover{color:var(--ch);background:var(--s2)}
 nav a.on{color:var(--li);background:color-mix(in srgb,var(--li) 14%,transparent);border-color:color-mix(in srgb,var(--li) 40%,transparent)}
 .ha{margin-left:auto;display:flex;gap:7px;align-items:center}
@@ -642,3 +642,156 @@ body:has(#priorities[open]){overflow:hidden}
 #topicChosen .picked-tag button{min-width:0;min-height:30px}
 #topicChosen [data-cmd=earlier]{font-size:17px;color:var(--li);flex:none}
 #topicChosen [data-cmd=earlier]:hover{background:var(--s2)}
+
+/* Календарь и планирование состава */
+@media(min-width:1331px){nav a{padding:8px 4px;font-size:12px;gap:3px}}
+@media(min-width:1081px) and (max-width:1330px){nav a{padding:8px 6px;font-size:12px;gap:4px}}
+@media(max-width:1080px){nav a.on span{display:inline}}
+@media(max-width:640px){nav a.on span{display:none}}
+.cal-controls,.cal-filters,.depth-controls,.depth-head,.rank-player,.switcher,.depth-counts{
+  display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.cal-controls,.depth-head{justify-content:space-between}
+#schedule>.cal-controls,.depth-tools{margin:18px 0 12px}
+.switcher{background:var(--b2);border:1px solid var(--ln);border-radius:11px;padding:4px;gap:3px}
+.switcher button{color:var(--mu);border-radius:8px;font-size:13px;font-weight:650;padding:8px 12px}
+.switcher button[aria-pressed=true]{color:var(--li);background:var(--s3)}
+.cal-controls .ib{font-size:22px}
+.cal-label{position:relative;text-align:center;min-width:145px;font-size:15px}
+.cal-label input{position:absolute;inset:0;cursor:pointer;opacity:0;width:100%}
+.cal-label:focus-within{outline:2px solid var(--li)}
+.cal-label input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.cal-controls select.in,.cal-filters .in,.depth-controls .in{padding:7px 9px;width:auto;font-size:13px;cursor:pointer}
+.cal-filters{margin-bottom:14px}
+.cal-filters span{margin-left:auto;color:var(--mu);font-size:12px}
+.cal-filters i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--ev)}
+#schedule .training{--ev:var(--te)}
+#schedule .match{--ev:var(--sk)}
+#schedule .game{--ev:var(--am)}
+#schedule .other{--ev:#b08efc}
+#schedule .off{--ev:var(--mu)}
+.cal-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:1px;background:var(--ln);border:1px solid var(--ln);border-radius:14px;overflow:hidden}
+.cal-grid>b{background:var(--s2);padding:10px;text-align:center;font-size:12px;color:var(--mu)}
+.cal-day{min-height:clamp(94px,13vh,155px);background:var(--b2);padding:5px}
+.cal-day:nth-child(7n),.cal-day:nth-child(7n-1){background:var(--sf)}
+.week .cal-day{min-height:50vh}
+.cal-day.outside{background:var(--bg);color:var(--fa)}
+.cal-day:hover{background:var(--s2)}
+.cal-day>div{display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700}
+.cal-day>div button{height:26px;min-width:26px;border-radius:8px}
+.cal-day>div button+button{font-size:17px;color:var(--fa)}
+.cal-day>div button:hover{background:var(--s3);color:var(--li)}
+.cal-day.today{box-shadow:inset 0 0 0 1px var(--li);background:color-mix(in srgb,var(--b2) 95%,var(--li))}
+.today [data-cal=day]{background:var(--li);color:#082116}
+.cal-event{display:block;width:100%;text-align:left;border-left:3px solid var(--ev);background:color-mix(in srgb,var(--ev) 16%,var(--b2));border-radius:5px;margin:4px 0;padding:6px 7px;font-size:12px;overflow-wrap:anywhere}
+.cal-event.cancel{opacity:.6;text-decoration:line-through}
+.cal-event:hover{box-shadow:inset 0 0 0 1px var(--ev)}
+.cal-day .cal-event :is(b,small){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block}
+.cal-event small{display:block;color:var(--mu);margin-top:3px;font-size:11px}
+.cal-more{font-size:12px;color:var(--li)}
+.cal-list .cal-event{display:grid;grid-template-columns:130px 1fr auto;align-items:center;gap:14px;padding:14px;font-size:14px;margin:7px 0}
+.cal-list .cal-event>span:last-child{font-size:12px;color:var(--mu)}
+.cal-year{display:grid;grid-template-columns:repeat(auto-fit,minmax(215px,1fr));gap:12px}
+.cal-year button{display:grid;text-align:left;gap:6px;border:1px solid var(--ln);background:var(--sf);border-radius:14px;padding:16px;font-size:14px}
+.cal-year b{color:var(--li);font-size:17px}.cal-year small{color:var(--mu)}
+.cal-year button:hover{border-color:var(--li)}
+#calForm label,#scoutForm label{font-size:13px;color:var(--mu);display:block}
+#calForm .in,#scoutForm .in{margin-top:5px}
+#calForm .mg,#scoutForm .mg{margin:14px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
+.cal-wide{grid-column:1/-1}
+.micro-events button{display:block;width:100%;padding:4px;color:#1436c8;text-align:left;font:12px/1.3 system-ui;overflow-wrap:anywhere}
+.micro-events button:hover{text-decoration:underline}
+.depth-controls label{font-size:13px;color:var(--mu)}
+.depth-controls select{margin-left:5px}
+.depth-layout{display:grid;grid-template-columns:clamp(320px,29vw,402px) minmax(0,1fr);gap:18px;align-items:start}
+.depth-pitch{position:relative;aspect-ratio:10/13;border-radius:16px;overflow:hidden;border:1px solid #3c8767;
+ background:repeating-linear-gradient(0deg,#123b2b 0%,#123b2b 10%,#174633 10%,#174633 20%)}
+.depth-pitch svg{position:absolute;inset:0;width:100%;height:100%;opacity:.47}
+#depth .green{--tone:var(--te)}
+#depth .red{--tone:var(--re)}
+#depth .amber{--tone:var(--am)}
+.depth-spot{position:absolute;transform:translate(-50%,-50%);border-radius:50%;width:14%;aspect-ratio:1;
+ display:grid;place-content:center;background:#0b211c;color:white;border:2px solid var(--tone);font-size:13px;box-shadow:0 3px 8px #0006}
+.depth-spot small{font-weight:700;font-size:11px;color:#e3eae6}
+.depth-spot[aria-pressed=true],.depth-spot:hover{outline:3px solid white;outline-offset:3px;background:#215440;z-index:1}
+.depth-main{min-width:0;container-type:inline-size}
+.depth-counts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:14px}
+.depth-counts span,.depth-box{background:var(--sf);border:1px solid var(--ln);border-radius:14px}
+.depth-counts span{padding:12px 16px;font-size:13px;color:var(--mu)}
+.depth-counts b{font-size:26px;display:block;color:var(--tone)}
+.depth-head{padding:17px}
+.depth-head h3{margin-bottom:5px;font-size:18px}
+.depth-status{color:var(--tone);font-size:12px;font-weight:700;white-space:nowrap}
+.depth-head small,.depth-table small,.depth-note,.depth-empty p,.depth-choices small{color:var(--mu);font-size:12px}
+.depth-note{margin-top:12px;line-height:1.55}
+.depth-table{overflow:auto;border-radius:0 0 14px 14px}
+.depth-table table{border-collapse:collapse;font-size:13px;width:100%;text-align:left}
+.depth-table th{color:var(--mu);background:var(--b2);font-size:11px}
+.depth-table :is(th,td){padding:11px 9px;border-top:1px solid var(--ln)}
+.depth-table td{overflow-wrap:anywhere;min-width:62px}
+.depth-table td:nth-child(2){min-width:137px}
+.depth-table [data-player] td:nth-child(3){white-space:nowrap}
+.depth-table small{display:block;margin-top:3px}
+.depth-table .shared{color:var(--am)}
+.depth-table tr:hover{background:var(--s2)}
+.score{white-space:nowrap;font-size:14px;color:var(--am)}
+.score i{font-style:normal;color:var(--l2)}
+.rank-player{flex-wrap:nowrap;gap:4px}
+.rank-player b{width:17px;color:var(--mu);text-align:center}
+.rank-player .ib{width:30px}
+.role-link{font-weight:700;text-align:left}
+.role-link:hover{color:var(--li);text-decoration:underline}
+.depth-empty{display:grid;justify-items:center;gap:12px;padding:48px 15px;text-align:center;border-top:1px solid var(--ln)}
+.depth-empty .i{color:var(--li)}
+.depth-choices{max-height:46dvh;overflow:auto;margin-top:10px}
+.depth-choices label:not([hidden]){display:flex;align-items:center;gap:9px;padding:10px 4px;cursor:pointer;border-bottom:1px solid var(--ln);font-size:14px}
+.depth-choices small{margin-left:auto}
+@media(max-width:920px){
+ .depth-layout{grid-template-columns:1fr}
+ .depth-pitch{width:min(360px,100%);margin:auto}
+ .cal-controls{justify-content:flex-start}
+}
+@media(max-width:680px){
+ #schedule .switcher button{padding:8px 6px;font-size:11px}
+ .cal-controls{gap:4px}
+ .cal-label{min-width:118px;font-size:12px}
+ .cal-day{padding:2px;min-height:76px}
+ .cal-day>div button{min-width:0;flex:1}
+ .cal-day .cal-event{font-size:10px;padding:5px 1px}
+ .cal-day .cal-event small{display:none}
+ .cal-list .cal-event{grid-template-columns:86px 1fr;gap:6px;font-size:12px}
+ .cal-list .cal-event>span:last-child{grid-column:2}
+ .cal-filters{gap:5px}
+ .depth-counts span{font-size:11px;padding:9px 6px;height:100%}
+ .depth-controls label{font-size:12px}
+ .t-tabs{width:100%;display:flex}
+ .t-tabs a{font-size:12px;padding:6px 3px}
+ .t-tabs a .i{display:none}
+}
+
+
+@media(min-width:1081px) and (max-width:1220px){nav a{font-size:11.5px;padding:8px 4px}nav a:not(.on) .i{display:none}}
+@media(min-width:1331px) and (max-width:1420px){.lg span{display:none}}
+@media(max-width:440px){
+  nav{gap:0;flex:1}
+  nav a{padding:9px 0;flex:1;justify-content:center;min-width:21px}
+  .ha{gap:3px}
+  #newBtn{padding:8px}
+}
+
+@container (max-width:740px){
+ .depth-table :is(table,tbody){display:block}
+ .depth-table thead{display:none}
+ .depth-table tr{display:grid;grid-template-columns:1fr auto;align-items:center;gap:7px 10px;padding:13px;border-top:1px solid var(--ln)}
+ .depth-table tr td{border:0;min-width:0;padding:0}
+ .depth-table tr td:nth-child(2){min-width:0;grid-column:1/-1}
+ .depth-table tr:not([data-player]) td:last-child{justify-self:end}
+ .depth-table [data-player] td:nth-child(2){grid-row:1}
+ .depth-table [data-player] td:first-child{grid-row:5}
+ .depth-table [data-player] td:last-child{grid-row:5;justify-self:end}
+ .depth-table [data-player] td:nth-child(3)::before{content:"Нога · ";color:var(--mu)}
+ .depth-table [data-player] td:is(:nth-child(4),:nth-child(5)){grid-column:1/-1;display:flex;justify-content:space-between}
+ .depth-table [data-player] td:nth-child(4)::before{content:"Уровень";color:var(--mu)}
+ .depth-table [data-player] td:nth-child(5)::before{content:"Потенциал";color:var(--mu)}
+ .depth-table [data-player] td:nth-child(6){grid-row:2;grid-column:2;justify-self:end}
+ .depth-table .rank-player .ib{width:37px;height:36px}
+}

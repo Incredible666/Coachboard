@@ -71,7 +71,8 @@ const Tactics=(()=>{
   }
   function tabs(board){
     return '<div class="t-tabs"><a href="#club" '+(!board?'aria-current="page"':'')+'>'+ic("users","i s")+
-      'Игроки</a><a href="#club/tactics" '+(board?'aria-current="page"':'')+'>'+ic("pitch","i s")+'Тактическая доска</a></div>';
+      'Игроки</a><a href="#club/tactics" '+(board===true?'aria-current="page"':'')+'>'+ic("pitch","i s")+'Тактическая доска</a>'+
+      '<a href="#club/depth" '+(board==="depth"?'aria-current="page"':'')+'>'+ic("board","i s")+'Планировщик состава</a></div>';
   }
   function button(action,label,icon,cls="btn sm"){
     return '<button class="'+cls+'" data-tactic="'+action+'">'+(icon?ic(icon,"i s"):"")+label+'</button>';
@@ -332,5 +333,5 @@ const Tactics=(()=>{
     move(el,p,p.x+dx,p.y+dy);
     autos();
   });
-  return {view,tabs,valid,fromRoster};
+  return {view,tabs,valid,fromRoster,formations};
 })();
