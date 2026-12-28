@@ -1,5 +1,4 @@
 /* ============================================================
-   CoachBoard v0.5 · файл 2 из 7: style.css
    Все стили приложения. Правьте здесь — вёрстку менять не нужно.
    Разделы: палитра · база · шапка · кнопки/формы · карточки ·
    модалки/тосты · редактор схем · бланк ТЗ · бланк микроцикла ·
@@ -59,6 +58,12 @@ nav a.on{color:var(--li);background:color-mix(in srgb,var(--li) 14%,transparent)
 @media(max-width:640px){.ha .sd{display:none}}
 main{max-width:1440px;margin:0 auto;padding:80px 16px 56px}
 footer{max-width:1440px;margin:0 auto;padding:0 16px 28px;color:var(--fa);font-size:11.5px;display:flex;gap:12px;flex-wrap:wrap}
+
+#footIco{display:inline-flex;align-items:center;gap:6px;color:var(--mu)}
+.release{display:flex;align-items:center;gap:7px 20px;flex-wrap:wrap;margin-top:15px;padding:12px 15px;
+  border:1px solid var(--ln);border-radius:14px;background:var(--sf);font-size:13px;color:var(--mu)}
+.release strong{color:var(--li);font-size:14px}
+.release b{color:var(--ch)}
 
 /* ---------- КНОПКИ И ФОРМЫ ---------- */
 .btn{display:inline-flex;align-items:center;gap:7px;padding:9px 15px;border-radius:11px;font-size:13px;font-weight:700;border:1px solid var(--l2);background:var(--s2);transition:.15s;white-space:nowrap}

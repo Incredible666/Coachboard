@@ -168,7 +168,7 @@ var Themes=(()=>{
       if(d.prepTasks===undefined)d.prepTasks={};
       if(!isRecord(d.prepTasks) || !Object.values(d.prepTasks).every(v=>typeof v==="string"))return null;
       if(!references(d,map,remap))return null;
-      // До v0.8 в prepTasks сохранялись только уточнения к выбранным темам.
+      // До появления taskFormat в prepTasks сохранялись только уточнения к выбранным темам.
       if(d.taskFormat===undefined){
         Object.assign(d,withTopics({...d,themeIds:[]},d.themeIds,map));
       }

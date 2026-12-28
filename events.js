@@ -1,5 +1,4 @@
 /* ============================================================
-   CoachBoard v0.5 · файл 10 (ПОСЛЕДНИЙ): events.js (ИСПРАВЛЕНО)
    Все обработчики событий (клик / ввод / изменение / файл /
    перетаскивание / клавиатура), тема и запуск приложения.
    Зависит от: core.js, draw.js, data.js, storage.js, forms.js,
@@ -275,7 +274,8 @@ function theme(){document.documentElement.dataset.theme=S.set.theme;
 $("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
 $("#logoIco").innerHTML=ic("logo");
 $("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
-$("#footIco").innerHTML=ic("ball","i s")+" CoachBoard v0.10.0 · планирование тренировок";
+document.title=RELEASE.title;
+$("#footIco").innerHTML=ic("ball","i s")+" "+es(RELEASE.title);
 $("#nav").innerHTML=[["docs","board","Тренировки"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
 return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");

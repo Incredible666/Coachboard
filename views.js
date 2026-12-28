@@ -1,5 +1,4 @@
 /* ============================================================
-   CoachBoard v0.5 · файл 7: views.js
    Роутер, все экраны, список/архив, модальные окна создания.
    Зависит от: core.js, draw.js, data.js, forms.js
    ============================================================ */
@@ -138,7 +137,11 @@ return '<article class="card pc rv" style="--d:'+Math.min(i*.04,.3)+'s"><h3>'+es
 /* ---------- НАСТРОЙКИ ---------- */
 function vSet(){var c=S.club;
 function ls(k,l){return '<div class="f"><label>'+l+'</label><input class="in" data-b="club|'+k+'" value="'+es(c[k].join(", "))+'"></div>'}
-return '<div class="vh rv"><div><div class="ab s"></div><h2>Настройки клуба</h2><div class="sub">Справочники бланка, данные, импорт и экспорт</div></div></div><div class="g g2" style="margin-top:15px">'+
+return '<div class="vh rv"><div><div class="ab s"></div><h2>Настройки клуба</h2><div class="sub">Справочники бланка, данные, импорт и экспорт</div></div></div>'+
+'<section class="release" aria-label="Этап разработки">'+
+'<strong>'+es(RELEASE.title)+'</strong><span>Готово · '+es(RELEASE.completed)+'</span>'+
+'<span>Далее · <b>'+RELEASE.next+'</b> · '+es(RELEASE.upcoming)+'</span></section>'+
+'<div class="g g2" style="margin-top:15px">'+
 '<div class="card pc rv" style="gap:12px"><h4 class="d" style="font-size:13px;color:var(--li)">Клуб</h4>'+
 '<div class="f"><label>Название в шапке бланка</label><input class="in" data-b="club|name" value="'+es(c.name)+'"></div>'+
 ls("ages","Возрасты")+ls("places","Места")+ls("loads","Нагрузка")+ls("regimes","Режим")+ls("periods","Период цикла")+'<button class="btn" data-a="topics" data-list="catalog">'+ic("mark","i s")+' Справочник тем</button></div>'+

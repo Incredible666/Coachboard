@@ -1,25 +1,16 @@
-/* ============================================================
-   CoachBoard v0.5 · файл 3: core.js
-   Утилиты, константы, иконки интерфейса, инвентарь для схем.
-   ------------------------------------------------------------
-   ВАЖНО: файлов получилось 10, а не 7 — так каждый гарантированно
-   влезает в одно сообщение. Замените блок <script> в конце
-   index.html на этот (порядок обязателен):
-
-   <script src="core.js"></script>
-   <script src="draw.js"></script>
-   <script src="data.js"></script>
-   <script src="forms.js"></script>
-   <script src="views.js"></script>
-   <script src="io.js"></script>
-   <script src="editor.js"></script>
-   <script src="events.js"></script>
-
-   Список файлов проекта:
-   index.html · style.css · core.js · draw.js · data.js ·
-   forms.js · views.js · io.js · editor.js · events.js
-   ============================================================ */
+/* Утилиты, константы, иконки интерфейса и инвентарь для схем. */
 "use strict";
+
+// Последний завершённый шаг основной последовательности ROADMAP.md.
+// Формат резервных копий задаётся отдельно в data.js.
+const RELEASE={
+  stage:"Ф0.2",
+  phase:"Фундамент",
+  get title(){return "CoachBoard "+this.stage+" · "+this.phase},
+  completed:"Единый справочник тренировочных тем",
+  next:"Ф0.3",
+  upcoming:"Темы в карточках упражнений и библиотеке"
+};
 
 /* ---------- УТИЛИТЫ ---------- */
 var $=function(s){return document.querySelector(s)},$$=function(s){return [].slice.call(document.querySelectorAll(s))};
