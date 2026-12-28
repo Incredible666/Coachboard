@@ -21,7 +21,7 @@ const Calendar=(()=>{
   }
   function valid(events){
     return events===undefined || validCollection(events,e=>dateOK(e.date) &&
-      e.type!=="training" && Object.hasOwn(types,e.type) && Object.hasOwn(statuses,e.eventStatus) &&
+      Matches.valid(e) && e.type!=="training" && Object.hasOwn(types,e.type) && Object.hasOwn(statuses,e.eventStatus) &&
       [e.eventTitle,e.time,e.place,e.age,e.subject,e.eventNotes].every(s=>typeof s==="string"));
   }
   function records(){
@@ -88,25 +88,24 @@ const Calendar=(()=>{
     return '<div class="cal-grid '+state.period+'">'+html+'</div>';
   }
   function view(){
-    const {date,period,age,type,status}=state,match=rt().p==="matches";
-    const view=match?"matches":state.view;
+    const {date,period,age,type,status,view}=state;
     const {start,end}=range(),all=records();
     const ages=[...new Set([...S.club.ages,...all.map(e=>e.age)].filter(Boolean))];
     const visible=all.filter(e=>(!age || e.age===age) && (!status || e.eventStatus===status) &&
-      (match?isMatch(e):!type || e.type===type));
-    const rows=match?visible:visible.filter(e=>e.date>=start && e.date<end);
+      (!type || e.type===type));
+    const rows=visible.filter(e=>e.date>=start && e.date<end);
     const label=period==="year"?date.slice(0,4):period==="week"?sd(start)+" — "+sd(microDate(end,-1)):
       period==="day"?sd(date):MON[ym(date).m]+" "+date.slice(0,4);
     const list=view!=="grid" || period==="day";
-    return `<section id="schedule"><div class="vh"><div><div class="ab s"></div><h2>${match?"Матчевая деятельность":"Календарь"}</h2></div>
+    return `<section id="schedule"><div class="vh"><div><div class="ab s"></div><h2>Календарь</h2></div>
       <button class="btn p" data-cal="new">${ic("plus","i s")}Добавить событие</button></div>
-      <div class="cal-controls"><div class="switcher">${Object.entries({grid:"Календарь",list:"Список",matches:"Матчевая деятельность"}).map(([k,v])=>
+      <div class="cal-controls"><div class="switcher">${Object.entries({grid:"Календарь",list:"Список"}).map(([k,v])=>
         `<button data-cal="view" data-value="${k}" aria-pressed="${view===k}">${v}</button>`).join("")}</div>
-      ${match?'<b>Все даты</b>':`<div class="cal-controls"><button class="btn sm" data-cal="today">Сегодня</button>
+      <div class="cal-controls"><button class="btn sm" data-cal="today">Сегодня</button>
         <button class="ib" data-cal="prev" aria-label="Назад">‹</button><b class="cal-label">${label}<input type="date" aria-label="Перейти к дате" min="1001-01-01" max="9998-12-31" data-calendar="date" value="${date}"></b>
         <button class="ib" data-cal="next" aria-label="Вперёд">›</button>
-        <select class="in" data-calendar="period" aria-label="Период">${options(periods,period)}</select></div>`}</div>
-      <div class="cal-filters">${match?"":Object.entries({"":"Все",...types}).map(([k,v])=>`<button class="chip ${type===k?"on":""}" data-cal="filter" data-value="${k}">${k?`<i class="${k}"></i>`:""}${v}</button>`).join("")}
+        <select class="in" data-calendar="period" aria-label="Период">${options(periods,period)}</select></div></div>
+      <div class="cal-filters">${Object.entries({"":"Все",...types}).map(([k,v])=>`<button class="chip ${type===k?"on":""}" data-cal="filter" data-value="${k}">${k?`<i class="${k}"></i>`:""}${v}</button>`).join("")}
       <select class="in" data-calendar="age" aria-label="Возраст">${options({"":"Все возрасты",...names(ages)},age)}</select>
       <select class="in" data-calendar="status" aria-label="Статус">${options({"":"Все статусы",...statuses},status)}</select>
       <span>Событий · ${rows.length}</span></div>
@@ -133,11 +132,11 @@ const Calendar=(()=>{
     }
     return {...S,club:{...S.club,schedule:S.club.schedule.map(x=>x.id===e.id?{...x,...changes,upd}:x)}};
   }
-  function edit(e,day){
+  function edit(e,day,cycleAge){
     const source=S,match=rt().p==="matches";
-    const type=e?.type || (match?"match":state.type || "training");
-    const ages=[...new Set([...S.club.ages,e?.age].filter(Boolean))];
-    const age=e?.age || state.age || (ages.includes("U12")?"U12":ages[0]);
+    const type=e?.type || (match || cycleAge?"match":state.type || "training");
+    const ages=[...new Set([...S.club.ages,e?.age,cycleAge].filter(Boolean))];
+    const age=e?.age || cycleAge || (!match && state.age) || (ages.includes("U12")?"U12":ages[0]);
     modal(`<form id="calForm"><h3>${e?"Событие календаря":"Новое событие"}</h3>
       <div class="mg"><label>Тип<select class="in" name="type" ${e?"disabled":""}>${options(match?{match:types.match,game:types.game}:types,type)}</select></label>
       <label>Вид<select class="in" name="subject"></select></label>
@@ -150,6 +149,7 @@ const Calendar=(()=>{
       <datalist id="calPlaces">${options(names(S.club.places))}</datalist>
       <label class="cal-wide">Заметки<textarea class="in" name="eventNotes" rows="2">${es(e?.eventNotes)}</textarea></label></div>
       <div class="ma">${e?.type==="training"?`<a class="btn sm" href="#doc/${e.id}" data-a="mclose">Открыть конспект</a>`:""}
+      ${e && isMatch(e) && !match?`<a class="btn sm" href="#matches/${e.id}" data-a="mclose">Карточка матча</a>`:""}
       ${e?'<button type="button" class="ib dg" '+(e.type==="training"?'data-a="ddel" data-id="'+e.id+'"':'data-cal="delete"')+' title="Удалить">'+ic("trash","i s")+'</button>':""}
       <button class="btn gh" type="button" data-a="mclose">Отмена</button>
       <button class="btn p" type="submit">Сохранить</button></div></form>`);
@@ -163,10 +163,13 @@ const Calendar=(()=>{
     update();fields.type.onchange=update;
     if(e && e.type!=="training")form.querySelector('[data-cal="delete"]').onclick=()=>{
       if(source!==S)return;
-      conf("Удалить событие?",name(e)+" · "+sd(e.date),"Удалить",async()=>{
+      conf(e.matchData?"Удалить игру вместе с заявкой, планом и итогами?":"Удалить событие?",name(e)+" · "+sd(e.date),"Удалить",async()=>{
         if(source!==S)return;
         const schedule=S.club.schedule.filter(x=>x.id!==e.id);
-        if(await commit({...S,club:{...S.club,schedule}}))render(1);
+        if(await commit({...S,club:{...S.club,schedule}})){
+          if(match && rt().id)location.hash="matches";
+          else render(1);
+        }
       });
     };
     form.onsubmit=async ev=>{
@@ -189,7 +192,9 @@ const Calendar=(()=>{
       if(state.age && state.age!==data.age)state.age="";
       if(state.type!==data.type)state.type="";
       if(state.status!==data.eventStatus)state.status="";
-      mclose();render(1);
+      mclose();
+      if(match && !e)location.hash="matches/"+next.club.schedule.at(-1).id;
+      else render(1);
     };
   }
   document.addEventListener("change",ev=>{
@@ -206,11 +211,7 @@ const Calendar=(()=>{
     if(event)return edit(records().find(e=>key(e)===event));
     switch(cal){
       case "new":return edit(null,day);
-      case "view":
-        if(value==="matches"){location.hash="matches";return}
-        state.view=value;
-        if(rt().p==="matches"){location.hash="calendar";return}
-        break;
+      case "view":state.view=value;break;
       case "filter":state.type=value;break;
       case "today":state.date=td();break;
       case "month":case "day":if(!navigable(day))return;state.period=cal;state.date=day;break;
@@ -246,12 +247,17 @@ const Calendar=(()=>{
     const items=records().filter(e=>e.age===m.age || m.age==="Все возрасты");
     return m.days.map(day=>items.filter(e=>e.date===day.date));
   }
-  function microRow(m){
+  function microRow(m,print){
     const days=week(m);
     if(!days.some(day=>day.length))return "";
     return '<tr class="micro-events"><td class="mc-lab">Календарь</td>'+days.map(day=>
-      '<td>'+day.map(e=>`<button data-event="${key(e)}">${es([e.time,name(e),statuses[e.eventStatus]].filter(Boolean).join(" · "))}</button>`).join("")+'</td>'
+      '<td>'+day.map(e=>{
+        const text=es([e.time,name(e),statuses[e.eventStatus]].filter(Boolean).join(" · "));
+        if(print)return "<div>"+text+"</div>";
+        return `<button data-event="${key(e)}">${text}</button>`+
+          (isMatch(e)?`<a class="mc-mini" href="#matches/${e.id}">Карточка матча</a>`:"");
+      }).join("")+'</td>'
     ).join("")+'</tr>';
   }
-  return {view,valid,validDoc,microRow,week,isMatch,types,statuses};
+  return {view,valid,validDoc,microRow,week,isMatch,types,statuses,edit,name,records};
 })();

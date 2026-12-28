@@ -109,9 +109,9 @@ if(a=="vdel"){i=S.views.map(function(x){return x.id}).indexOf(id);if(i<0)return;
 rm=S.views.splice(i,1)[0];U.view=null;save();render(1);
 undot("Вид удалён",function(){S.views.splice(Math.min(i,S.views.length),0,rm)});return}
 if(a=="micnew"){Planning.edit("micro");return}
-if(a=="mesnew"){n=newMeso();S.meso.unshift(n);save();location.hash="#meedit/"+n.id;toast("Мезоцикл создан");return}
-if(a=="micdup"){m=S.micro.filter(function(x){return x.id==id})[0];if(m){n=cl(m);n.id=uid();n.name=m.name+" (копия)";S.micro.unshift(n);save();render(1);toast("Скопировано")}return}
-if(a=="mesdup"){m=S.meso.filter(function(x){return x.id==id})[0];if(m){n=cl(m);n.id=uid();n.name=m.name+" (копия)";S.meso.unshift(n);save();render(1);toast("Скопировано")}return}
+if(a=="mesnew"){Planning.edit("meso");return}
+if(a=="micsetup" || a=="micdup"){Planning.edit("micro",id,a=="micdup");return}
+if(a=="messetup" || a=="mesdup"){Planning.edit("meso",id,a=="mesdup");return}
 if(a=="micdel"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m)return;
 conf("Удалить микроцикл?",m.name,"Удалить",function(){
 var relink=detachLinks(S.meso.flatMap(m=>m.weeks),"microId",m.id);
@@ -127,26 +127,23 @@ if(a=="micprint"){micPrint(id);return}
 if(a=="mesprint"){mesPrint(id);return}
 if(a=="mcshift"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m)return;
 if(!m.from){toast("Сначала укажите дату начала недели","err");return}
-m.from=microDate(m.from,+el.dataset.v);redate(m);
-if(!inPeriod(m.from))U.year=U.month=null;
-m.upd=Date.now();
-m.weekNo=Math.max(1,(Number(m.weekNo)||1)+(+el.dataset.v>0?1:-1));save();render(1);toast("Неделя сдвинута");return}
-if(a=="mcfill"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m)return;k=0;
-m.days.forEach(function(dd){dc=S.docs.filter(function(x){return x.id==dd.docId})[0];if(!dc)return;k++;
-dd.place=dc.place||dd.place;dd.time=dc.time||dd.time;
-dd.tasks=Themes.taskLines(dc).map(function(t,j2){return (j2+1)+". "+t}).join("\n")||dd.tasks;
-dd.pre=dc.pre||dc.pre;dd.md=dc.md||dd.md;dd.magnitude=dc.load||dd.magnitude;dd.nature=dc.regime||dd.nature;
-dd.volume=dc.cards.reduce(function(s2,c2){return s2+(parseInt(c2.p.total)||0)},0)+"'"});
-save();render(1);toast(k?"Заполнено из "+k+" конспектов":"Нет привязанных конспектов",k?"ok":"err");return}
-if(a=="mcdaynew"){m=S.micro.filter(function(x){return x.id==id})[0];if(!m||!m.days[i])return;dy=m.days[i];
-if(dy.magnitude=="Выходной"||dy.magnitude=="Игра"){toast("Для этого дня задан «"+dy.magnitude+"»","err");return}
-n=mkDoc(dy.date,m.age,dy.md,dy.magnitude!="–"?dy.magnitude:"Высокая",
-dy.tasks!="–"?dy.tasks.split("\n").map(function(s2){return s2.replace(/^\d+\.\s*/,"")}):[],
-dy.place!="–"?dy.place:null,dy.time!="–"?dy.time:null);
-n.pre=dy.pre!="–"?dy.pre:"";S.docs.unshift(n);dy.docId=n.id;save();location.hash="#doc/"+n.id;
-toast("Конспект создан и привязан к "+dy.wd);return}
-if(a=="mweekadd"){m=S.meso.filter(function(x){return x.id==id})[0];if(m){m.weeks.push({name:"Неделя "+(m.weeks.length+1),focus:"",load:"Средняя",microId:null});save();render(1)}return}
-if(a=="mweekdel"){m=S.meso.filter(function(x){return x.id==id})[0];if(m&&m.weeks[i]!==undefined){rm=m.weeks.splice(i,1)[0];save();render(1);undot("Неделя удалена",function(){m.weeks.splice(i,0,rm)})}return}
+const nextFrom=microDate(m.from,+el.dataset.v);
+if(nextFrom<"1001-01-01" || nextFrom>"9998-12-31")return toast("Проверьте дату начала","err");
+m.weekNo=Math.max(1,(Number(m.weekNo)||1)+Math.sign(+el.dataset.v));
+Cycles.redatePlan(m,nextFrom);toast("Микроцикл сдвинут");return}
+if(a=="mcfill" || a=="mcdaynew" || a=="mctasks" || a=="dayGoals" || a=="mcevent"){
+  m=S.micro.find(x=>x.id===id);if(!m)return;
+  if(a=="mcfill")return Cycles.fill(m);
+  if(!m.days[i])return;
+  if(a=="dayGoals")return Cycles.chooseGoals(m,i);
+  if(a=="mcevent")return Calendar.edit(null,m.days[i].date,m.age);
+  return Cycles.dayTasks(m,i,el.dataset.doc);
+}
+if(a=="mtransfer"){
+  m=S.meso.find(x=>x.id===id);
+  if(m)Cycles.transfer(m,i);
+  return;
+}
 /* --- редактор схем --- */
 if(a=="e-tool"){E.tool=el.dataset.t;E.sel=null;
 if(IK.indexOf(E.tool)>=0){E.size=toolSize(E.tool);E.c=E.tool=="cone"?OR:E.tool=="ladder"?YL:E.tool=="barrier"?RD:GY}
@@ -221,12 +218,8 @@ if(k[0]==="mi" && k[2]==="weekNo"){
 if(k[0]==="mf"){
   m=S.micro.find(y=>y.id===k[1]);
   if(!m)return;
-  if(!t.value){t.value=m.from;return}
-  m.from=t.value;
-  if(!inPeriod(m.from))U.year=U.month=null;
-  redate(m);
-  m.upd=Date.now();
-  save();render(1);return;
+  if(!t.value || !t.validity.valid){t.value=m.from;return}
+  Cycles.redatePlan(m,t.value);return;
 }
 if(t.tagName!=="SELECT")return;
 if(k[0]=="mi"){m=S.micro.filter(function(x){return x.id==k[1]})[0];if(!m)return;
@@ -235,7 +228,11 @@ if(k[4]=="magnitude"){tb=t.closest("table");ix=+k[3]+1;cl2=dayCls(dy.magnitude);
 if(tb)[].slice.call(tb.rows).forEach(function(row){var cell=row.cells[ix];
 if(cell&&cell.className.indexOf("mc-lab")<0){cell.classList.remove("mc-doff","mc-dgame");if(cl2)cell.classList.add(cl2)}});
 t.classList.remove("mc-off","mc-game");mc2=magCls(dy.magnitude);if(mc2)t.classList.add(mc2);save();return}}
-else m[k[2]]=t.value;save();render(1);return}
+else {
+  m[k[2]]=t.value;
+  if(k[2]==="age")m.days.forEach(day=>day.docId=null);
+}
+save();render(1);return}
 if(k[0]=="me"){m=S.meso.filter(function(x){return x.id==k[1]})[0];if(!m)return;
 if(k[2]=="w"){w=m.weeks[+k[3]];if(w)w[k[4]]=t.value||null}else m[k[2]]=t.value;save();render(1)}});
 

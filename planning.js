@@ -1,4 +1,4 @@
-/* Карточки годовых планов и параметры нового микроцикла.
+/* Карточки годовых планов и параметры циклов.
    Пока окно открыто, выбор тем применяется только к черновику плана. */
 "use strict";
 var Planning=(()=>{
@@ -26,74 +26,120 @@ var Planning=(()=>{
     return [...ages].map(age=>'<option'+(age===current?' selected':'')+'>'+es(age)+'</option>').join("");
   }
 
-  function edit(list,id){
-    const source=S, micro=list==="micro";
+  function edit(list,id,copy=false){
+    const source=S, micro=list==="micro", meso=list==="meso", cycle=micro||meso;
     const original=id && S[list].find(p=>p.id===id);
     if(id && !original)return;
-    const plan=original?cl(original):micro?newMicro():{
+    const plan=original?cl(original):micro?newMicro():meso?newMeso():{
       id:uid(),year:new Date().getFullYear(),name:"",goals:"",themeIds:[],
       age:S.club.ages.includes("U12")?"U12":S.club.ages[0]||"Все возрасты"
     };
+    if(copy){
+      plan.id=uid();
+      plan.name+=" (копия)";
+      const span=(Date.parse(plan.to)-Date.parse(plan.from))/86400000+1;
+      plan.from=microDate(plan.to,1);
+      plan.to=microDate(plan.from,span-1);
+      delete plan.taskSource;
+      if(micro){
+        plan.weekNo=Number(plan.weekNo)+1;
+        plan.days.forEach(day=>{day.docId=null;delete day.taskSource});
+        plan.notes="";
+        redate(plan);
+      }else plan.weeks.forEach(w=>w.microId=null);
+    }
+    const editing=original && !copy;
     U.draft={topicList:list,themeIds:plan.themeIds};
-    const title=micro?"Новый микроцикл":original?"Редактирование годового плана":"Новый годовой план";
-    const submit=original?"Сохранить изменения":micro?"Создать микроцикл":"Создать план";
+    const kind=micro?"микроцикл":meso?"мезоцикл":"годовой план";
+    const title=copy?"Копировать "+kind:editing?(cycle?"Настроить "+kind:"Редактирование годового плана"):"Новый "+kind;
+    const submit=editing?"Сохранить изменения":copy?"Создать копию":cycle?"Создать "+kind:"Создать план";
     modal('<form id="planForm" role="dialog" aria-labelledby="planTitle">'+
       '<h3 id="planTitle">'+title+'</h3>'+
       '<div class="f"><label for="planName">Название</label><input class="in" id="planName" maxlength="160" '+
-      'value="'+es(plan.name)+'" '+(micro?'required':'placeholder="Например, подготовка к первенству"')+'></div>'+
-      '<div class="mg">'+(micro?
-        '<div class="f"><label for="planFrom">Дата начала</label><input class="in" type="date" id="planFrom" required value="'+plan.from+'"></div>'+
-        '<div class="f"><label for="planTo">Дата окончания</label><input class="in" type="date" id="planTo" readonly></div>'+
-        '<div class="f"><label for="planWeek">Номер недели</label><input class="in" type="number" min="1" id="planWeek" required value="1"></div>':
+      'value="'+es(plan.name)+'" '+(cycle?'required':'placeholder="Например, подготовка к первенству"')+'></div>'+
+      '<div class="mg">'+(cycle?
+        '<div class="f"><label for="planFrom">Дата начала</label><input class="in" type="date" id="planFrom" min="1001-01-01" max="9998-12-31" required value="'+plan.from+'"></div>'+
+        (micro?'<div class="f"><label for="planDays">Дней в микроцикле</label><input class="in" type="number" id="planDays" min="1" max="366" required value="'+plan.days.length+'"></div>':'')+
+        '<div class="f"><label for="planTo">Дата окончания</label><input class="in" type="date" id="planTo" required max="9999-12-31" value="'+plan.to+'" '+(micro?'readonly':'')+'></div>'+
+        (micro?'<div class="f"><label for="planWeek">Номер недели</label><input class="in" type="number" min="1" id="planWeek" required value="'+Number(plan.weekNo)+'"></div>':''):
         '<div class="f"><label for="planYear">Год</label><input class="in" type="number" id="planYear" min="1000" max="9999" required value="'+plan.year+'"></div>')+
       '<div class="f"><label for="planAge">Возраст</label><select class="in" id="planAge">'+ageOptions(plan.age)+'</select></div></div>'+
-      (micro?'':'<div class="f"><label for="planGoals">Цели на год</label><textarea class="in" rows="3" id="planGoals">'+es(plan.goals)+'</textarea></div>')+
+      (micro?'':'<div class="f"><label for="planGoals">'+(meso?'Цели блока':'Цели на год')+'</label><textarea class="in" rows="3" id="planGoals">'+es(plan.goals)+'</textarea></div>')+
+      (cycle?'<div id="cycleInfo" class="ms"></div><label id="shrink" hidden><input type="checkbox"> Убрать последние строки с их задачами и связями. Конспекты и события останутся в календаре.</label>':'')+
       '<div id="draftThemes">'+TopicUI.panel("draft",U.draft)+'</div>'+
       '<p id="planError" role="alert"></p><div class="ma">'+
       '<button type="button" class="btn gh" data-a="mclose">Отмена</button>'+
       '<button type="submit" class="btn p">'+ic("check","i s")+submit+'</button></div></form>');
     const form=$("#planForm"),error=$("#planError");
-    if(micro){
-      const start=$("#planFrom"),end=$("#planTo");
-      const updateEnd=()=>{end.value=start.value?microDate(start.value,6):""};
+    let count;
+    if(cycle){
+      const start=$("#planFrom"),end=$("#planTo"),days=$("#planDays"),confirm=$("#shrink input");
+      const updateEnd=()=>{
+        if(micro)end.value=start.value && days.validity.valid?microDate(start.value,days.valueAsNumber-1):"";
+        else end.min=start.value;
+        count=micro?days.valueAsNumber:periodWeeks(start.value,end.value);
+        const existing=micro?plan.days:plan.weeks;
+        const shrink=count<existing.length;
+        $("#shrink").hidden=!shrink;
+        confirm.required=shrink;
+        confirm.checked=false;
+        $("#cycleInfo").textContent=(!micro && count>0?"Недель в блоке с учётом неполных · "+count+". ":"")+
+          (copy?"Копируются только план и задачи. События остаются на своих датах.":micro?"События подбираются по дате и возрасту. При сдвиге цикла они останутся в календаре на исходных датах.":"");
+      };
       start.oninput=updateEnd;
+      (micro?days:end).oninput=updateEnd;
       updateEnd();
     }
     form.onsubmit=async event=>{
       event.preventDefault();
       if(source!==S || form.inert)return;
-      plan.name=$("#planName").value.trim();
-      plan.age=$("#planAge").value;
-      if(micro){
-        if(!plan.name){error.textContent="Введите название микроцикла.";return}
-        plan.from=$("#planFrom").value;
-        plan.weekNo=$("#planWeek").valueAsNumber;
-        redate(plan);
+      const candidate=cl(plan);
+      candidate.name=$("#planName").value.trim();
+      candidate.age=$("#planAge").value;
+      if(cycle){
+        if(!candidate.name){error.textContent="Введите название цикла.";return}
+        candidate.from=$("#planFrom").value;
+        candidate.to=$("#planTo").value;
+        if(meso && count>105){error.textContent="Выберите период не более двух лет.";return}
+        if(!candidate.to || candidate.from>candidate.to || !Number.isInteger(count) || count<1){
+          error.textContent="Проверьте даты цикла.";return;
+        }
+        const rows=micro?candidate.days:candidate.weeks;
+        if(count<rows.length && !$("#shrink input").checked)return;
+        while(rows.length<count)rows.push(micro?blankDay():blankWeek(rows.length));
+        rows.length=count;
+        if(micro){
+          candidate.weekNo=$("#planWeek").valueAsNumber;
+          if(original && (original.from!==candidate.from || original.age!==candidate.age))candidate.days.forEach(day=>day.docId=null);
+          redate(candidate);
+        }else candidate.goals=$("#planGoals").value.trim();
       }else{
-        plan.year=$("#planYear").valueAsNumber;
-        plan.goals=$("#planGoals").value.trim();
-        if(S.annual.some(p=>p.id!==plan.id && p.year===plan.year && p.age===plan.age)){
+        candidate.year=$("#planYear").valueAsNumber;
+        candidate.goals=$("#planGoals").value.trim();
+        if(S.annual.some(p=>p.id!==candidate.id && p.year===candidate.year && p.age===candidate.age)){
           error.textContent="План для этой возрастной группы на выбранный год уже есть. Его можно изменить в списке.";
           return;
         }
       }
-      plan.themeIds=U.draft.themeIds;
-      plan.upd=Date.now();
-      const records=original?S[list].map(p=>p===original?plan:p):[plan,...S[list]];
+      candidate.themeIds=U.draft.themeIds;
+      candidate.upd=Date.now();
+      const records=editing?S[list].map(p=>p===original?candidate:p):[candidate,...S[list]];
       form.inert=true;
-      const saved=await persistNow({...S,[list]:records,updAll:plan.upd});
+      const saved=await persistNow({...S,[list]:records,updAll:candidate.upd});
       form.inert=false;
       if(source!==S)return;
       if(!saved){error.textContent="Не удалось сохранить план. Повторите попытку.";return}
       S[list]=records;
-      S.updAll=plan.upd;
+      S.updAll=candidate.upd;
       if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
       mclose();
-      if(micro){
-        if(!inPeriod(plan.from))U.year=U.month=null;
-        location.hash="#miedit/"+plan.id;
+      if(cycle){
+        if(!inPeriod(candidate.from))U.year=U.month=null;
+        const target=(micro?"#miedit/":"#meedit/")+candidate.id;
+        if(location.hash===target)render(1);
+        else location.hash=target;
       }else render(1);
-      toast(micro?"Микроцикл создан":original?"План обновлён":"Годовой план создан");
+      toast(editing?"План обновлён":micro?"Микроцикл создан":meso?"Мезоцикл создан":"Годовой план создан");
     };
   }
 

@@ -27,8 +27,8 @@ return '<button class="chip'+(U.month==i?" on":"")+'" data-a="am" data-m="'+i+'"
 
 /* ---------- ПЕРЕКЛЮЧАТЕЛЬ РАЗДЕЛОВ ---------- */
 function sect(active){var it=[["docs","board","Тренировки","Конспекты занятий по дням",S.docs.length],
-["micro","clock","Микроциклы","Неделя · MD-дни · связь с тренировками",S.micro.length],
-["meso","lib","Мезоциклы","Блок из 3–6 недель · цели и нагрузки",S.meso.length],
+["micro","clock","Микроциклы","Цели, MD-дни и занятия",S.micro.length],
+["meso","lib","Мезоциклы","Блок микроциклов · цели и нагрузки",S.meso.length],
 ["annual","calendar","Годовые планы","Год, возраст, цели и темы",S.annual.length]];
 return '<div class="g section-links" style="margin:16px 0">'+it.map(function(s,i){var on=active==s[0];
 return '<a class="card pc rv" href="#'+s[0]+'" style="--d:'+(i*.05)+"s;"+(on?"border-color:var(--li);box-shadow:var(--gl)":"")+'">'+
@@ -62,10 +62,10 @@ sect("docs")+arch(S.docs)+
 
 /* ---------- МИКРОЦИКЛЫ ---------- */
 function vMicro(){var a=S.micro.filter(function(m){mcNorm(m);return(!U.year||ym(m.from).y==U.year)&&(U.month==null||ym(m.from).m==U.month)});
-return '<div class="vh rv"><div><div class="ab t"></div><h2>Микроциклы</h2><div class="sub">Недельный бланк: цели, характер нагрузки, объём, задачи по дням</div></div><button class="btn p" data-a="micnew">'+ic("plus","i s")+"Новый микроцикл</button></div>"+
+return '<div class="vh rv"><div><div class="ab t"></div><h2>Микроциклы</h2><div class="sub">Цели, характер нагрузки, объём и задачи по дням</div></div><button class="btn p" data-a="micnew">'+ic("plus","i s")+"Новый микроцикл</button></div>"+
 sect("micro")+arch(S.micro)+
 (a.length?'<div class="g g2">'+a.map(function(m,i){
-var lk=m.days.filter(function(d){return d.docId}).length,
+var sessions=Cycles.documents(m),lk=sessions.flat().length,
 gm=Calendar.week(m).reduce((sum,day,i)=>{
   const games=day.filter(Calendar.isMatch);
   return sum+(games.length?games.filter(e=>e.eventStatus!=="cancel").length:Number(m.days[i].magnitude==="Игра"));
@@ -73,10 +73,10 @@ gm=Calendar.week(m).reduce((sum,day,i)=>{
 of=m.days.filter(function(d){return d.magnitude=="Выходной"}).length;
 return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.3)+'s"><div class="r1"><h3><a href="#miedit/'+m.id+'">'+es(m.name)+" · №"+m.weekNo+'</a></h3><span class="db">'+sd(m.from)+" – "+sd(m.to)+"</span></div>"+
 '<div class="mt"><span>'+ic("users","i s")+es(m.age)+"</span><span>"+ic("board","i s")+lk+" конспектов</span><span>"+ic("alert","i s")+gm+" игр</span><span>"+ic("clock","i s")+of+" выходных</span></div>"+
-'<div class="sc">'+m.days.map(function(d){
-return '<span class="tg" style="'+(d.magnitude=="Игра"?"color:var(--re);border-color:color-mix(in srgb,var(--re) 45%,transparent)":d.magnitude=="Выходной"?"color:var(--te);border-color:color-mix(in srgb,var(--te) 45%,transparent)":d.docId?"color:var(--li);border-color:var(--li)":"")+'">'+d.wd+" "+es(d.md)+"</span>"}).join("")+"</div>"+
+'<div class="sc">'+m.days.map(function(d,j){
+return '<span class="tg" style="'+(d.magnitude=="Игра"?"color:var(--re);border-color:color-mix(in srgb,var(--re) 45%,transparent)":d.magnitude=="Выходной"?"color:var(--te);border-color:color-mix(in srgb,var(--te) 45%,transparent)":sessions[j].length?"color:var(--li);border-color:var(--li)":"")+'">'+d.wd+" "+es(d.md)+"</span>"}).join("")+"</div>"+
 '<div style="font-size:12px;color:var(--mu)">'+es((m.goals[0]&&m.goals[0].t)||"Цели не заданы")+"</div>"+TopicUI.summary(m)+
-'<div class="ca"><a class="btn sm" href="#miedit/'+m.id+'">'+ic("edit","i s")+'Редактировать</a><button class="btn sm" data-a="micprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" data-a="micdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="micdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
+'<div class="ca"><a class="btn sm" href="#miedit/'+m.id+'">'+ic("edit","i s")+'Редактировать</a><button class="btn sm" data-a="micprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" title="Копировать план на другие даты" data-a="micdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="micdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
 :'<div class="empty rv">'+ic("clock","i x")+'<b>В этом периоде микроциклов нет</b><span>Выберите дату и темы нового микроцикла.</span><button class="btn p" data-a="micnew">'+ic("plus","i s")+"Новый микроцикл</button></div>")}
 function vMicroEdit(m){mcNorm(m);
 return '<div class="dt"><a class="btn sm gh" href="#micro">'+ic("lf","i s")+'К микроциклам</a><b class="d" id="microTitle" style="font-size:15px">'+es(m.name)+" · №"+m.weekNo+'</b><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span>'+
@@ -84,40 +84,50 @@ return '<div class="dt"><a class="btn sm gh" href="#micro">'+ic("lf","i s")+'К 
 '<div class="pn rv" style="display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:12px">'+
 '<div class="f" style="min-width:200px;flex:1"><label>Название</label><input class="in" data-b="mi|'+m.id+'|name" value="'+es(m.name)+'"></div>'+
 '<div class="f" style="width:110px"><label>Возраст</label><select class="in" data-b="mi|'+m.id+'|age">'+Planning.ageOptions(m.age)+"</select></div>"+
-'<div class="f" style="width:158px"><label>Дата начала</label><input class="in" type="date" data-b="mf|'+m.id+'" value="'+m.from+'"></div>'+
+'<div class="f" style="width:158px"><label>Дата начала</label><input class="in" type="date" min="1001-01-01" max="9998-12-31" data-b="mf|'+m.id+'" value="'+m.from+'"></div>'+
 '<div class="f" style="width:100px"><label>Неделя №</label><input class="in" type="number" min="1" data-b="mi|'+m.id+'|weekNo" value="'+m.weekNo+'"></div>'+
-'<button class="btn sm" data-a="mcshift" data-id="'+m.id+'" data-v="-7">'+ic("lf","i s")+'Неделя</button><button class="btn sm" data-a="mcshift" data-id="'+m.id+'" data-v="7">Неделя'+ic("rr","i s")+"</button></div>"+
+`<button class="btn sm" data-a="micsetup" data-id="${m.id}">${ic("edit","i s")} Дней · ${m.days.length} · Настроить</button>
+<button class="btn sm" data-a="mcshift" data-id="${m.id}" data-v="-${m.days.length}">${ic("lf","i s")} Сдвинуть назад</button>
+<button class="btn sm" data-a="mcshift" data-id="${m.id}" data-v="${m.days.length}">Вперёд на ${m.days.length} дн. ${ic("chevron","i s")}</button></div>`+
 TopicUI.panel('micro',m)+'<div class="mcw rv">'+sheet(m)+"</div>"}
 
 /* ---------- МЕЗОЦИКЛЫ ---------- */
 function vMeso(){var a=S.meso.filter(function(m){return(!U.year||ym(m.from).y==U.year)&&(U.month==null||ym(m.from).m==U.month)});
-return '<div class="vh rv"><div><div class="ab a"></div><h2>Мезоциклы</h2><div class="sub">Блок из 3–6 недель: цели, нагрузки, привязка микроциклов</div></div><button class="btn p" data-a="mesnew">'+ic("plus","i s")+"Новый мезоцикл</button></div>"+
+return '<div class="vh rv"><div><div class="ab a"></div><h2>Мезоциклы</h2><div class="sub">Блок микроциклов: цели, нагрузки, привязка микроциклов</div></div><button class="btn p" data-a="mesnew">'+ic("plus","i s")+"Новый мезоцикл</button></div>"+
 sect("meso")+arch(S.meso)+
 (a.length?'<div class="g g2">'+a.map(function(m,i){var lk=m.weeks.filter(function(w){return w.microId}).length;
 return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.3)+'s"><div class="r1"><h3><a href="#meedit/'+m.id+'">'+es(m.name)+'</a></h3><span class="db">'+sd(m.from)+" – "+sd(m.to)+"</span></div>"+
-'<div class="mt"><span>'+ic("users","i s")+es(m.age)+"</span><span>"+ic("lib","i s")+m.weeks.length+" недель</span><span>"+ic("clock","i s")+lk+" микроциклов</span></div>"+
+'<div class="mt"><span>'+ic("users","i s")+es(m.age)+"</span><span>"+ic("lib","i s")+m.weeks.length+" нед.</span><span>"+ic("clock","i s")+lk+" микроциклов</span></div>"+
 '<p style="font-size:12px;color:var(--mu)">'+es((m.goals||"").slice(0,120))+"</p>"+
-'<div class="ca"><a class="btn sm" href="#meedit/'+m.id+'">'+ic("edit","i s")+'Открыть</a><button class="btn sm" data-a="mesprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" data-a="mesdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="mesdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
+'<div class="ca"><a class="btn sm" href="#meedit/'+m.id+'">'+ic("edit","i s")+'Открыть</a><button class="btn sm" data-a="mesprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" title="Копировать план на другие даты" data-a="mesdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="mesdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
 :'<div class="empty rv">'+ic("lib","i x")+'<b>Мезоциклов нет</b><span>Соберите месяц из микроциклов и задайте цели блока.</span><button class="btn p" data-a="mesnew">'+ic("plus","i s")+"Новый мезоцикл</button></div>")}
 function vMesoEdit(m){
-return '<div class="dt"><a class="btn sm gh" href="#meso">'+ic("lf","i s")+'К мезоциклам</a><b class="d" style="font-size:15px">'+es(m.name)+'</b><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span><button class="btn sm p" data-a="mesprint" data-id="'+m.id+'">'+ic("print","i s")+"PDF</button></div>"+
-'<div class="pn rv" style="margin-bottom:14px"><div class="mg">'+
-'<div class="f"><label>Название</label><input class="in" data-b="me|'+m.id+'|name" value="'+es(m.name)+'"></div>'+
-'<div class="f"><label>Возраст</label><select class="in" data-b="me|'+m.id+'|age">'+S.club.ages.map(function(a){return "<option"+(m.age==a?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div>"+
-'<div class="f"><label>Начало</label><input class="in" type="date" data-b="me|'+m.id+'|from" value="'+m.from+'"></div>'+
-'<div class="f"><label>Окончание</label><input class="in" type="date" data-b="me|'+m.id+'|to" value="'+m.to+'"></div></div>'+
-'<div class="f" style="margin-top:12px"><label>Цели блока</label><textarea class="in" rows="2" data-b="me|'+m.id+'|goals">'+es(m.goals)+"</textarea></div>"+
-'<div class="f" style="margin-top:12px"><label>Примечания</label><textarea class="in" rows="2" data-b="me|'+m.id+'|notes">'+es(m.notes)+"</textarea></div></div>"+
-TopicUI.panel('meso',m)+'<div class="pn rv"><h4>Недели блока</h4><table class="pt"><thead><tr><th style="width:170px">Неделя</th><th>Фокус</th><th style="width:120px">Нагрузка</th><th style="width:250px">Микроцикл</th><th style="width:46px"></th></tr></thead><tbody>'+
-m.weeks.map(function(w,i){var b="me|"+m.id+"|w|"+i+"|";
-return '<tr><td><input class="in" data-b="'+b+'name" value="'+es(w.name)+'"></td>'+
-'<td><input class="in" data-b="'+b+'focus" value="'+es(w.focus)+'" placeholder="Развитие / поддержание…"></td>'+
-'<td><select class="in" data-b="'+b+'load">'+S.club.loads.map(function(l){return "<option"+(w.load==l?" selected":"")+">"+es(l)+"</option>"}).join("")+"</select></td>"+
-'<td><select class="in" data-b="'+b+'microId"><option value="">— не привязан —</option>'+S.micro.map(function(o){return '<option value="'+o.id+'"'+(w.microId==o.id?" selected":"")+">"+es(o.name)+" ("+sd(o.from)+")</option>"}).join("")+"</select></td>"+
-'<td><button class="ib dg" data-a="mweekdel" data-id="'+m.id+'" data-i="'+i+'">'+ic("trash","i s")+"</button></td></tr>"}).join("")+
-'</tbody></table><button class="btn sm" style="margin-top:10px" data-a="mweekadd" data-id="'+m.id+'">'+ic("plus","i s")+"Добавить неделю</button></div>"}
+  const button=(a,title)=>`<button class="btn sm" data-a="${a}" data-id="${m.id}">${title}</button>`;
+  return `<div class="dt"><a class="btn sm gh" href="#meso">${ic("lf","i s")}К мезоциклам</a>
+    <b class="d">${es(m.name)}</b><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span>
+    ${button("messetup","Настроить мезоцикл")}${button("mesprint","PDF · A4")}</div>
+    <div class="pn cycle-summary"><strong>${es(m.age)} · ${sd(m.from)} – ${sd(m.to)} · ${m.weeks.length} нед.</strong>
+    <div class="mg"><label>Цели блока<textarea class="in" rows="3" data-b="me|${m.id}|goals">${es(m.goals)}</textarea></label>
+    <label>Примечания<textarea class="in" rows="3" data-b="me|${m.id}|notes">${es(m.notes)}</textarea></label></div></div>
+    ${TopicUI.panel("meso",m)}
+    <div class="cycle-weeks">${m.weeks.map((w,i)=>{
+      const b="me|"+m.id+"|w|"+i+"|",start=microDate(m.from,i*7),finish=microDate(start,6);
+      const current=S.micro.find(o=>o.id===w.microId);
+      const fits=o=>o.from<=finish && o.to>=start && (o.age===m.age || m.age==="Все возрасты");
+      const sorted=S.micro.slice().sort((a,b)=>Number(fits(b))-Number(fits(a)));
+      return `<article class="pn"><strong>${start<=m.to?sd(start)+" – "+sd(finish>m.to?m.to:finish):"За пределами блока"}</strong>
+        <div class="cycle-row">
+        <label>Неделя<input class="in" data-b="${b}name" value="${es(w.name)}"></label>
+        <label>Фокус<textarea class="in" data-b="${b}focus" rows="2" placeholder="Задачи недели">${es(w.focus)}</textarea></label>
+        <label>Нагрузка<select class="in" data-b="${b}load">${S.club.loads.map(l=>`<option ${w.load===l?"selected":""}>${es(l)}</option>`).join("")}</select></label>
+        <label>Микроцикл<select class="in" data-b="${b}microId"><option value="">Не привязан</option>
+          ${sorted.map(o=>`<option value="${o.id}" ${w.microId===o.id?"selected":""}>${es(o.age)} · ${sd(o.from)} – ${sd(o.to)} · ${es(o.name)}</option>`).join("")}</select></label></div>
+        ${current?`<div class="ca"><a class="btn sm" href="#miedit/${current.id}">Открыть микроцикл</a>
+        <button class="btn sm" data-a="mtransfer" data-id="${m.id}" data-i="${i}">Передать задачи</button>
+        ${fits(current)?"":'<small class="shared">Проверьте даты и возраст микроцикла</small>'}</div>`:w.microId?"Микроцикл не найден":""}</article>`;
+    }).join("")}</div>`;
+}
 
-/* ---------- СОСТАВ КЛУБА ---------- */
 function vClub(){if(rt().id==="tactics")return Tactics.view();
 if(rt().id==="depth")return Depth.view();
 var f=S.players.filter(function(p){return!p.gk}),g=S.players.filter(function(p){return p.gk}),n=Object.keys(U.sel).length;
@@ -201,7 +211,8 @@ if(pw)U.sl=pw.scrollLeft;
 var nav=r.p=="doc"?"docs":r.p=="miedit"?"micro":r.p=="meedit"?"meso":r.p;
 $$("#nav a").forEach(function(a){a.classList.toggle("on",a.dataset.n==nav)});
 if(r.p=="docs")v.innerHTML=vDocs();
-else if(r.p=="calendar" || r.p=="matches")v.innerHTML=Calendar.view();
+else if(r.p=="calendar")v.innerHTML=Calendar.view();
+else if(r.p=="matches")v.innerHTML=Matches.view(r.id);
 else if(r.p=="club")v.innerHTML=vClub();
 else if(r.p=="lib")v.innerHTML=vLib();
 else if(r.p=="set")v.innerHTML=vSet();

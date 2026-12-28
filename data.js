@@ -23,20 +23,30 @@ function microDate(start,offset){
 function microWeekday(date){
   return WD[(new Date(date+"T12:00:00").getDay()+6)%7];
 }
+function blankDay(){
+  return {md:"",nature:"–",place:"",time:"",pre:"",magnitude:"–",volume:"",theory:"",tasks:"",docId:null};
+}
 function newMicro(){
   const from=microDate(td(),-((new Date().getDay()+6)%7));
-  const days=Array.from({length:7},()=>({
-    md:"",nature:"–",place:"",time:"",pre:"",magnitude:"–",volume:"",theory:"",tasks:"",docId:null
-  }));
+  const days=Array.from({length:7},blankDay);
   const cycle={id:uid(),themeIds:[],mc:1,name:"Тренировочный микроцикл",
     age:S.club.ages.includes("U12")?"U12":S.club.ages[0]||"Все возрасты",
     weekNo:1,from,amplua:"",goals:GC.map(c=>({t:"",c})),days,notes:"",upd:Date.now()};
   redate(cycle);
   return cycle;
 }
-function newMeso(){var d=new Date(),f=new Date(d.getFullYear(),d.getMonth(),1),t=new Date(d.getFullYear(),d.getMonth()+1,0),w=[],i;
-for(i=0;i<4;i++)w.push({name:"Неделя "+(i+1),focus:"",load:"Средняя",microId:null});
-return{id:uid(),themeIds:[],name:MON[f.getMonth()]+" · мезоцикл",age:"U12",from:iso(f),to:iso(t),goals:"",notes:"",weeks:w,upd:Date.now()}}
+function blankWeek(index){
+  return {name:"Неделя "+(index+1),focus:"",load:"Средняя",microId:null};
+}
+function periodWeeks(from,to){
+  return Math.ceil(((Date.parse(to)-Date.parse(from))/86400000+1)/7);
+}
+function newMeso(ages=S.club.ages){
+  const d=new Date(),from=iso(new Date(d.getFullYear(),d.getMonth(),1)),to=iso(new Date(d.getFullYear(),d.getMonth()+1,0));
+  return {id:uid(),themeIds:[],name:MON[d.getMonth()]+" · мезоцикл",
+    age:ages.includes("U12")?"U12":ages[0]||"Все возрасты",from,to,goals:"",notes:"",
+    weeks:Array.from({length:periodWeeks(from,to)},(_,i)=>blankWeek(i)),upd:Date.now()};
+}
 
 /* ---------- МИГРАЦИЯ СТАРЫХ МИКРОЦИКЛОВ ---------- */
 function mcNorm(m){
@@ -110,7 +120,7 @@ days:[["2026-11-23","MD-4","Развивающий","Салют 1/2","15:30 – 
 ["2026-11-29","MD","Игровой","Игра с Красногвардейцем","–","–","Игра","–","–","Победить"]].map(function(a,i){
 return{date:a[0],wd:WD[i],md:a[1],nature:a[2],place:a[3],time:a[4],pre:a[5],magnitude:a[6],volume:a[7],theory:a[8],tasks:a[9],docId:null}})};
 [d1,d2].forEach(function(d){mi.days.forEach(function(x){if(x.date==d.date&&!x.docId)x.docId=d.id})});
-var me=newMeso();me.name="Декабрь · соревновательный";me.from="2026-11-30";me.to="2026-12-27";me.goals="Стабильность владения под давлением, реализация моментов";me.weeks[0].microId=mi.id;
+var me=newMeso(["U12"]);me.name="Декабрь · соревновательный";me.from="2026-11-30";me.to="2026-12-27";me.goals="Стабильность владения под давлением, реализация моментов";me.weeks.length=4;me.weeks[0].microId=mi.id;
 var state={v:DATA_VERSION,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:["Развивающий","Поддерживающий","Восстановительный","Игровой"],periods:["Соревновательный","Подготовительный","Переходный"]},
 players:ps,docs:[d1,d2],micro:[mi],meso:[me],ex:[c1,c2,c3,c4].map(function(c){var e=cl(c);e.id=uid();e.name=c.title+" · "+c.desc.split("\n")[0];return e}),views:[],set:{theme:"dark"}};
 Themes.normalize(state);
