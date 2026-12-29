@@ -160,7 +160,7 @@ const Season=(()=>{
   }
 
   let current,month=0,mode="month",focusWeek=0;
-  const modes={month:"Месяц",year:"Весь год",calendar:"Календарь соревнований"};
+  const modes={month:"Месяц",year:"Весь год"};
   const monthButton=(i,label)=>`<button data-month="${i}" aria-pressed="${mode==="month" && month===i}">${label}</button>`;
 
   function matrix(months,map,preview,visible){
@@ -186,25 +186,6 @@ const Season=(()=>{
     if(!Calendar.isMatch(e))return "other";
     return e.subject==="Товарищеский" || e.type==="game"?"friendly":"match";
   }
-  function calendar(visible,months,events,scope){
-    return `<div class="season-key"><span class="match">Официальный матч / турнир</span>
-      <span class="friendly">Товарищеский матч / игра</span><span class="other">Другие события</span></div>
-      <div class="season-calendar">${visible.map(({label:name,i,m,y:year})=>{
-        const date=year+"-"+pad(m+1)+"-01",offset=WD.indexOf(microWeekday(date));
-        const count=new Date(year,m+1,0).getDate();
-        const active=events[i].filter(e=>e.eventStatus!=="cancel");
-        const days=Array.from({length:count},(_,d)=>{
-          if(!includes(scope,date.slice(0,8)+pad(d+1)))return `<span aria-hidden="true" ${d?"":'style="grid-column:'+(offset+1)+'"'}></span>`;
-          const rows=active.filter(e=>Number(e.date.slice(-2))===d+1);
-          const cls=rows.map(eventClass);
-          return `<span class="${cls.includes("match")?"match":cls.includes("friendly")?"friendly":cls[0]||""}"
-            title="${es(rows.map(Calendar.name).join(" · "))}" ${d?"":'style="grid-column:'+(offset+1)+'"'}>${d+1}</span>`;
-        });
-        return `<article class="pn">${monthButton(i,name+ic("chevron","i s"))}
-          <small>${months[i].period?es(months[i].period)+" · ":""}Игры и матчи · ${active.filter(Calendar.isMatch).length}</small>
-          <div>${WD.map(w=>"<b>"+w+"</b>").join("")}${days.join("")}</div></article>`;
-      }).join("")}</div>`;
-  }
   function schedule(rows,preview){
     return `<section class="season-events pn"><div class="season-line"><strong>${preview?"Матчи шаблона":"Общий календарь"} · ${rows.length}</strong>
       ${preview?"":'<button class="btn sm" data-season="add">'+ic("plus","i s")+'Событие</button>'}</div>
@@ -224,11 +205,11 @@ const Season=(()=>{
     const active=visible.find(v=>v.i===month) || visible[0];
     month=active.i;
     const data=preview?template():{months:grid(plan),items:S.club.themes};
-    const records=preview?fixtures():Calendar.records().filter(e=>belongs(plan,e) && includes(plan,e.date));
-    const events=Object.fromEntries(visible.map(v=>[v.i,records.filter(e=>e.date.startsWith(v.key+"-"))]));
+    const monthly=mode==="month";
+    const events=monthly?(preview?fixtures():Calendar.records()).filter(e=>
+      e.date.startsWith(active.key+"-") && (preview || (belongs(plan,e) && includes(plan,e.date)))):[];
     const selected=data.months[month];
     const title=preview?"Шаблон подготовки · 2026":es(caption(plan))+(plan.name?" · "+es(plan.name):"");
-    const monthly=mode==="month";
     return `<section id="season">
       <div class="season-line"><a class="btn sm gh" href="#annual">${ic("lf","i s")}Годовые планы</a>
       ${preview?'<button class="btn p" data-season="use">'+ic("plus","i s")+'Создать по шаблону</button>':
@@ -239,10 +220,9 @@ const Season=(()=>{
         <div class="season-line"><strong>${MON[active.m]} ${active.y} ${selected.period?" · "+es(selected.period):""}</strong>
         ${preview?"":'<button class="btn sm" data-season="goals">'+ic("edit","i s")+'Период и цели месяца</button>'}</div>
         ${selected.goals?'<div class="season-goals">'+es(selected.goals)+'</div>':""}`:""}
-      ${mode==="calendar"?calendar(visible,data.months,events,scope):
-        matrix(data.months,Themes.index(data.items),preview,visible)}
-      ${mode!=="calendar" && !preview?'<small>Нажмите на ячейку, чтобы выбрать темы недели. Учебные недели не меняют даты микроциклов.</small>':""}
-      ${monthly?schedule(events[month],preview):""}
+      ${matrix(data.months,Themes.index(data.items),preview,visible)}
+      ${!preview?'<small>Нажмите на ячейку, чтобы выбрать темы недели. Учебные недели не меняют даты микроциклов.</small>':""}
+      ${monthly?schedule(events,preview):""}
     </section>`;
   }
   function goals(plan){

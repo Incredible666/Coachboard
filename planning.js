@@ -5,7 +5,7 @@ var Planning=(()=>{
   function annual(){
     const plans=S.annual.slice().sort((a,b)=>b.year-a.year || a.age.localeCompare(b.age,"ru",{numeric:true}));
     return '<div class="vh"><div><div class="ab"></div><h2>Годовые планы</h2>'+
-      '<div class="sub">Подготовка по неделям, цели месяцев и календарь соревнований</div></div>'+
+      '<div class="sub">Подготовка по неделям и цели на каждый месяц</div></div>'+
       '<button class="btn p" data-a="annualAdd">'+ic("plus","i s")+'Новый годовой план</button></div>'+
       '<a class="pn season-sample" href="#annual/template">'+ic("calendar","i l")+
       '<span><b>Шаблон годового плана · 2026</b><small>11 месяцев подготовки · 4 недели в месяце · 5 видов подготовки</small></span>'+

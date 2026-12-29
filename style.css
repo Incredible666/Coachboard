@@ -914,9 +914,9 @@ body:has(#priorities[open]){overflow:hidden}
  .mcw .mc-t .mc-lab{position:static}
 }
 
-/* Годовая сетка и календарь соревнований */
+/* Годовая сетка и события месяца */
 .season-sample,.season-line,.season-months,.season-tabs,.season-options label:not([hidden]),
-.season-events,.season-key{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.season-events{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
 .season-sample{margin:18px 0;gap:14px}
 .season-sample>span{flex:1 1 210px}
 .season-sample:hover{border-color:var(--li)}
@@ -958,23 +958,15 @@ body:has(#priorities[open]){overflow:hidden}
 .season-year th[rowspan],.season-year thead th:first-child{width:54px;text-align:center;padding:5px}
 .season-year th[rowspan]{font-size:20px;color:var(--li)}
 .season-events .season-line{width:100%}
-.season-events :is(span,button[data-event]),.season-key span{font-size:13px;padding:7px 10px;background:var(--b2);border-left:3px solid var(--accent);border-radius:5px;overflow-wrap:anywhere}
+.season-events :is(span,button[data-event]){font-size:13px;padding:7px 10px;background:var(--b2);border-left:3px solid var(--accent);border-radius:5px;overflow-wrap:anywhere}
 .season-events button[data-event]:hover{color:var(--li)}
 #season .match{--accent:var(--sk)}
 #season .friendly{--accent:var(--am)}
 #season .other{--accent:var(--te)}
-.season-calendar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
-.season-calendar article>button{display:flex;align-items:center;gap:4px;font-weight:700;color:var(--li)}
-.season-calendar article>div{display:grid;grid-template-columns:repeat(7,1fr);margin-top:10px;gap:3px;text-align:center;font-size:13px}
-.season-calendar b{color:var(--mu)}
-.season-calendar article span{border-radius:6px;padding:4px}
-.season-calendar span[class]:not([class=""]){background:var(--accent);color:#08150f;font-weight:750}
 #monthForm{display:grid;gap:10px}
 .season-weeks{display:none}
 @media(max-width:1100px){.season-months{grid-template-columns:repeat(6,1fr)}}
-@media(max-width:850px){.season-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){
- .season-calendar{grid-template-columns:1fr}
  .season-weeks{display:flex}
  .season-weeks button{padding:7px 4px}
  .season-scroll:not(.season-year) table{min-width:0}

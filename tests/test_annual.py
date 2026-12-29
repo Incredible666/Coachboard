@@ -1,4 +1,4 @@
-"""Сетка подготовки и календарь соревнований в годовом плане."""
+"""Сетка подготовки и события месяца в годовом плане."""
 from test_backups import BrowserCase
 
 
@@ -14,9 +14,7 @@ class Season(BrowserCase):
         p.click('[data-mode=year]')
         self.assertEqual(p.locator('.season-scroll td').count(), 240)
         self.assertIn('Принципы игры · Позиция', p.inner_text('.season-scroll'))
-        p.click('[data-mode=calendar]')
-        self.assertEqual(p.locator('.season-calendar .match').count(), 30)
-        self.assertEqual(p.locator('.season-calendar .friendly').count(), 15)
+        self.assertEqual(p.locator('#season [data-mode]').all_text_contents(), ['Месяц', 'Весь год'])
         p.click('[data-season=use]')
         self.assertFalse(p.is_checked('#addFixtures'))
         p.click('#planForm [data-a=mclose]')
@@ -35,8 +33,7 @@ class Season(BrowserCase):
         self.assertTrue(p.evaluate("""Season.weeks(S.annual[0]).every((w,i)=>
             Math.floor(i/4)===6 ? !w.themeIds.length :
             Object.values(Themes.grouped(w)).every(Boolean))"""))
-        p.click('[data-mode=calendar]')
-        self.assertEqual(p.locator('.season-calendar article:nth-child(2) span').count(), 29)
+        self.assertEqual(p.locator('#season [data-mode]').all_text_contents(), ['Месяц', 'Весь год'])
         p.click('[data-month="6"]')
         p.set_viewport_size(dict(width=390, height=844))
         p.click('[data-focus-week="2"]')
@@ -138,8 +135,8 @@ class Season(BrowserCase):
             for (const date of ['2026-12-14','2027-01-21'])
                 S.club.schedule.push({...event,id:uid(),date,eventTitle:'Вне сезона'});
         }''')
-        p.click('[data-mode=calendar]')
-        self.assertEqual(p.locator('.season-calendar .match').count(), 1)
+        p.click('[data-month="11"]')
+        self.assertNotIn('Вне сезона', p.inner_text('.season-events'))
         p.click('[data-month="0"]')
         self.assertNotIn('Вне сезона', p.inner_text('.season-events'))
         self.assertIn('Кубок', p.inner_text('.season-events'))
