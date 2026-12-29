@@ -119,7 +119,7 @@ var TopicUI=(()=>{
       (pending?'<button class="btn sm gh" data-a="transferTasks">Перенести прежние задачи ('+pending+')</button>':"")+
       '<button type="button" class="btn sm" data-a="topics" data-list="'+list+'" data-id="'+(record.id||"")+'">'+
       pickLabel(count)+'</button></div>'+
-      (draft?taskFields(record,true):list==="docs"?"":summary(record))+'</section>';
+      (draft?taskFields(record,true):list==="docs" || list==="micro"?"":summary(record))+'</section>';
   }
 
   // Нумерация зон одинакова при атаке и обороне.
@@ -266,7 +266,7 @@ var TopicUI=(()=>{
         for(const child of children.get(node.id) || [])collect(child);
       }
       roots.forEach(collect);
-      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.annual,...S.annual.flatMap(Season.weeks)];
+      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.meso.flatMap(m=>m.weeks.flatMap(w=>[w,...w.days || []])),...S.annual,...S.annual.flatMap(Season.weeks)];
       const used=new Set();
       for(const record of records)for(const topic of Themes.selected(record,map)){
         if(ids.has(topic.id))for(const parent of Themes.path(topic,map))used.add(parent.id);
@@ -476,9 +476,14 @@ var TopicUI=(()=>{
           context.draw();
           return;
         }
-        const owner=slot?S.annual.find(p=>p.id===id):target;
+        const owner=slot?S[list].find(p=>p.id===id):target;
         if(slot)Object.assign(slot.record,selection);
-        const changes=target && list!=="draft"?{...(slot?{months:slot.months}:selection),upd:Date.now()}:null;
+        const update=slot?(slot.weeks?{weeks:slot.weeks}:{months:slot.months}):selection;
+        if(list==="micro"){
+          update.goals=Themes.microGoals(target,selection.themeIds,map);
+          update.goalsFromTopics=true;
+        }
+        const changes=target && list!=="draft"?{...update,upd:Date.now()}:null;
         if(changed || changes || fresh.length || JSON.stringify(set.favoriteTopics)!==JSON.stringify(settings.favoriteTopics || [])){
           // Окно закрывается только после записи. При ошибке черновик доступен для повтора.
           const next={...S,set,club:{...S.club,themes:items}};

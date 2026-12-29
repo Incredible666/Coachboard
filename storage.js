@@ -72,17 +72,24 @@ function validDateField(value){
 
 function validMicro(m){
   if(!validDateField(m.from) || !validDateField(m.to))return false;
-  if(!Array.isArray(m.days) || !m.days.every(d=>isRecord(d) && (!d.docId || validId(d.docId))))return false;
+  if(!Array.isArray(m.days) || !m.days.every(d=>isRecord(d) &&
+    (d.second===undefined || isRecord(d.second)) && daySessions(d).every(slot=>
+      (!slot.docId || validId(slot.docId)) && (!slot.preRef || validId(slot.preRef)) &&
+      (!slot.theoryRef || validId(slot.theoryRef)) &&
+      ["tasks","nature","magnitude","pre","theory","time","volume","md","place","subject"].every(k=>
+        slot[k]==null || typeof slot[k]==="string"))))return false;
   if(m.goals!=null && !Array.isArray(m.goals))return false;
   mcNorm(m);
-  return m.goals.every(isRecord) && m.days.every(d=>validDateField(d.date)) &&
+  return m.goals.every(g=>isRecord(g) && (g.t===undefined || typeof g.t==="string") && (!g.topicKind || Object.hasOwn(Themes.kinds,g.topicKind))) && m.days.every(d=>validDateField(d.date)) &&
     ["string","number"].includes(typeof m.weekNo) && Number.isFinite(Number(m.weekNo));
 }
 
 function validMeso(m){
   return validDateField(m.from) && validDateField(m.to) &&
     typeof m.goals==="string" && Array.isArray(m.weeks) &&
-    m.weeks.every(w=>isRecord(w) && (!w.microId || validId(w.microId)));
+    m.weeks.every(w=>isRecord(w) && (!w.microId || validId(w.microId)) &&
+      (w.days===undefined || (Array.isArray(w.days) && w.days.length<=7 &&
+        w.days.every(d=>isRecord(d) && ["focus","exercises","extra"].every(k=>d[k]===undefined || typeof d[k]==="string")))));
 }
 
 function supportedVersion(version){

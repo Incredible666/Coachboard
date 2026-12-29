@@ -39,16 +39,13 @@ if(a==="taskTopics"){TopicUI.open(id?"docs":"draft",id,el.dataset.kind);return}
 if(a==="annualAdd" || a==="annualEdit"){Planning.edit("annual",id);return}
 if(a==="annualDel"){Planning.removePlan(id);return}
 if(a=="newdoc"){newDoc();return}
-if(a=="dcreate"){n=mkDoc($("#nd").value||td(),$("#na").value,$("#nm").value,$("#nl").value,[],$("#np").value,$("#nt").value);
-n.stage=U.draft.stage;if(U.draft.taskOrder)n.taskOrder=U.draft.taskOrder;
-n.themeIds=U.draft.themeIds;n.prepTasks=U.draft.prepTasks;S.docs.unshift(n);save();mclose();location.hash="#doc/"+n.id;toast("Бланк создан");return}
 if(a=="pdf"){pdf(id);return}
 if(a=="dexp"){p=S.docs.filter(function(x){return x.id==id})[0];if(p)dl("tz-"+p.date+"-"+p.age+".json",Themes.exportDocs([p]));return}
 if(a=="ddup"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
-q=cl(p);q.id=uid();q.eventStatus="plan";q.upd=Date.now();q.cards.forEach(function(x){x.id=uid()});S.docs.unshift(q);save();render(1);toast("Занятие продублировано");return}
+q=cl(p);q.id=uid();delete q.taskSource;q.eventStatus="plan";q.upd=Date.now();q.cards.forEach(function(x){x.id=uid()});S.docs.unshift(q);save();render(1);toast("Занятие продублировано");return}
 if(a=="ddel"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
 conf("Удалить занятие вместе с конспектом?",p.age+" · "+sd(p.date),"Удалить",function(){
-var relink=detachLinks(S.micro.flatMap(m=>m.days),"docId",p.id);
+var relink=detachLinks(S.micro.flatMap(m=>m.days.flatMap(daySessions)),"docId",p.id);
 ix=S.docs.indexOf(p);rm=S.docs.splice(ix,1)[0];save();
 if(rt().p=="doc")location.hash="#docs";else render(1);
 undot("Занятие удалено",function(){S.docs.splice(Math.min(ix,S.docs.length),0,rm);relink()})});return}
@@ -130,12 +127,32 @@ const nextFrom=microDate(m.from,+el.dataset.v);
 if(nextFrom<"1001-01-01" || nextFrom>"9998-12-31")return toast("Проверьте дату начала","err");
 m.weekNo=Math.max(1,(Number(m.weekNo)||1)+Math.sign(+el.dataset.v));
 Cycles.redatePlan(m,nextFrom);toast("Микроцикл сдвинут");return}
+if(a==="compareSession")return Sessions.compare(S.docs.find(x=>x.id===id));
+if(["mesTopics","mesDay","mesEvent","mesMicro","mesSample"].includes(a)){
+  const block=S.meso.find(x=>x.id===id),j=el.dataset.j===undefined?undefined:Number(el.dataset.j);
+  if(!block)return;
+  if(a==="mesTopics")return Meso.openTopics(block,i,j);
+  if(a==="mesDay")return Meso.editDay(block,i,j);
+  if(a==="mesEvent")return Calendar.edit(null,microDate(block.from,i*7+j),block.age,block.teamId);
+  if(a==="mesMicro")return Planning.edit("micro",null,false,false,{block,index:i});
+  return conf("Заполнить свободные дни?","Добавим темы, режим и примеры упражнений. Сохраним ваши записи, матчи и выходные.","Заполнить",async()=>{
+    if(!S.meso.includes(block))return;
+    const copy=cl(block);
+    Meso.populate(copy);copy.upd=Date.now();
+    if(await Calendar.commit({...S,meso:S.meso.map(x=>x===block?copy:x)}))render(1);
+  });
+}
+if(a==="mcSlot" || a==="mcSecond" || a==="mcRemove"){
+  m=S.micro.find(x=>x.id===id);if(!m?.days[i])return;
+  if(a==="mcSlot")return Cycles.select(m,i,+el.dataset.slot);
+  return Cycles.toggle(m,i,a==="mcRemove");
+}
 if(a=="mcfill" || a=="mcdaynew" || a=="mctasks" || a=="dayGoals" || a=="mcevent"){
   m=S.micro.find(x=>x.id===id);if(!m)return;
   if(a=="mcfill")return Cycles.fill(m);
   if(!m.days[i])return;
   if(a=="dayGoals")return Cycles.chooseGoals(m,i);
-  if(a=="mcevent")return Calendar.edit(null,m.days[i].date,m.age);
+  if(a=="mcevent")return Calendar.edit(null,m.days[i].date,m.age,m.teamId);
   return Cycles.dayTasks(m,i,el.dataset.doc);
 }
 if(a=="mtransfer"){
@@ -175,27 +192,43 @@ if(k[0]=="s"){d=doc();if(!d)return;
 if(k[1].startsWith("prepTasks."))TopicUI.editTask(t,d,k[1].split(".")[1]);
 else st(d,k[1],t.value);
 if(k[1]==="stage")Priorities.refresh(d);
+if(k[1]==="date" || k[1]==="age"){
+  const old=$("#app .meso-hint"),link=$("#app .plan-link");
+  old?.remove();link?.remove();
+  $("#app .dt").insertAdjacentHTML("afterend",Sessions.banner(d));
+}
+Sessions.refresh();
 autos();return}
 if(k[0]=="r"){d=doc();if(!d)return;p=d.roster.filter(function(y){return y.pid==k[1]})[0];if(p){p[k[2]]=t.value;autos()}return}
 if(k[0]=="c"){d=doc();if(!d)return;c=d.cards.filter(function(y){return y.id==k[1]})[0];if(c){st(c,k[2],t.value);autos()}return}
 if(k[0]=="p"){p=S.players.filter(function(y){return y.id==k[1]})[0];if(p){p[k[2]]=t.value;autos()}return}
 if(k[0]=="e"){x=S.ex.filter(function(y){return y.id==k[1]})[0];if(x){st(x,k[2],t.value);autos()}return}
 if(k[0]=="club"){if(Array.isArray(S.club[k[1]]))S.club[k[1]]=t.value.split(",").map(function(s2){return s2.trim()}).filter(Boolean);else S.club[k[1]]=t.value;autos();return}
-if(k[0]=="mg"){m=S.micro.filter(function(y){return y.id==k[1]})[0];if(m&&m.goals[+k[2]]){m.goals[+k[2]].t=t.value;autos()}return}
-if(k[0]=="mi"){m=S.micro.filter(function(y){return y.id==k[1]})[0];if(!m)return;
+if(k[0]=="mg"){m=S.micro.filter(function(y){return y.id==k[1]})[0];if(m&&m.goals[+k[2]]){m.goals[+k[2]].t=t.value;Sessions.refresh();autos()}return}
+if(k[0]=="mi"){if(t.tagName==="SELECT")return;m=S.micro.filter(function(y){return y.id==k[1]})[0];if(!m)return;
 if(k[2]==="weekNo"){
   if(!t.value || !t.validity.valid)return;
   m.weekNo=t.valueAsNumber;
   for(const field of $$('[data-b="mi|'+m.id+'|weekNo"]'))if(field!==t)field.value=t.value;
-}else if(k[2]=="d"){dy=m.days[+k[3]];if(dy)dy[k[4]]=t.value}
+}else if(k[2]=="d" || k[2]==="second"){
+  dy=Sessions.at(m,+k[3],k[2]==="second"?1:0).s;
+  if(dy)Sessions.write(dy,k[4],t.value);
+}
 else m[k[2]]=t.value;
 if(k[2]==="weekNo" || k[2]==="name")$("#microTitle").textContent=m.name+" · №"+m.weekNo;
-autos();return}
+Sessions.refresh();autos();return}
 if(k[0]=="me"){m=S.meso.filter(function(y){return y.id==k[1]})[0];if(!m)return;
 if(k[2]=="w"){w=m.weeks[+k[3]];if(w)w[k[4]]=t.value}else m[k[2]]=t.value;autos()}});
 
 /* ---------- ИЗМЕНЕНИЯ (селекты и чекбоксы) ---------- */
 document.addEventListener("change",function(e){var t=e.target,k,d,r,m,tr,ix,tb,cl2,mc2,o2,other,dy,w;
+if(t.dataset.activity){
+  m=S.micro.find(x=>x.id===t.dataset.id);if(!m)return;
+  const i=+t.dataset.i,ctx=Sessions.at(m,i,Cycles.active(m,i)),key=t.dataset.activity;
+  ctx.s[key+"Ref"]=t.value;
+  ctx.s[key]=t.value?Sessions.value(ctx,key):"";
+  m.upd=Date.now();save();render(1);return;
+}
 if(t.dataset.c=="sort"){U.sort=t.value;U.view=null;render(1);return}
 if(t.dataset.c=="age"){U.age=t.value;U.view=null;render(1);return}
 if(t.dataset.c=="sel"){if(t.checked)U.sel[t.dataset.id]=1;else delete U.sel[t.dataset.id];render(1);return}
@@ -222,16 +255,14 @@ if(k[0]==="mf"){
 }
 if(t.tagName!=="SELECT")return;
 if(k[0]=="mi"){m=S.micro.filter(function(x){return x.id==k[1]})[0];if(!m)return;
-if(k[2]=="d"){dy=m.days[+k[3]];if(!dy)return;dy[k[4]]=t.value||null;
-if(k[4]=="magnitude"){tb=t.closest("table");ix=+k[3]+1;cl2=dayCls(dy.magnitude);
-if(tb)[].slice.call(tb.rows).forEach(function(row){var cell=row.cells[ix];
-if(cell&&cell.className.indexOf("mc-lab")<0){cell.classList.remove("mc-doff","mc-dgame");if(cl2)cell.classList.add(cl2)}});
-t.classList.remove("mc-off","mc-game");mc2=magCls(dy.magnitude);if(mc2)t.classList.add(mc2);save();return}}
-else {
+if(k[2]==="d" || k[2]==="second"){
+  dy=Sessions.at(m,+k[3],k[2]==="second"?1:0).s;if(!dy)return;
+  dy[k[4]]=t.value||null;
+}else{
   m[k[2]]=t.value;
-  if(k[2]==="age")m.days.forEach(day=>day.docId=null);
+  if(k[2]==="age"){m.days.forEach(unlinkDay);delete m.taskSource}
 }
-save();render(1);return}
+m.upd=Date.now();save();render(1);return}
 if(k[0]=="me"){m=S.meso.filter(function(x){return x.id==k[1]})[0];if(!m)return;
 if(k[2]=="w"){w=m.weeks[+k[3]];if(w)w[k[4]]=t.value||null}else m[k[2]]=t.value;save();render(1)}});
 

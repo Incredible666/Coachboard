@@ -3,10 +3,10 @@
 const Calendar=(()=>{
   const types={training:"Тренировка",match:"Матч",game:"Игра",other:"Мероприятие",off:"Выходной"};
   const subjects={
-    training:["Поле","Зал","Индивидуальная работа","Теория","Восстановление","Реабилитация"],
+    training:["Поле","Зал","Индивидуальная работа","Физподготовка","Теория","Восстановление","Реабилитация"],
     match:["Официальный","Товарищеский","Кубковый","Турнир"],
     game:["Контрольная","Двусторонняя","Учебная"],
-    other:["Собрание","Тестирование","Обследование","Сборы","Другое"],off:["Отдых","Отпуск"]
+    other:["Собрание","Теория","Физподготовка","Тестирование","Обследование","Сборы","Другое"],off:["Отдых","Отпуск"]
   };
   const statuses={plan:"Запланировано",done:"Проведено",cancel:"Отменено",unknown:"Без статуса"};
   const periods={month:"Месяц",week:"Неделя",day:"День",year:"Год"};
@@ -26,7 +26,7 @@ const Calendar=(()=>{
   }
   function records(){
     return [...S.docs.filter(d=>dateOK(d.date)).map(d=>({
-      id:d.id,teamId:d.teamId,type:"training",age:d.age,date:d.date,place:d.place,time:d.time,subject:d.subject || "Поле",
+      id:d.id,teamId:d.teamId,session:d.taskSource?.microId && d.taskSource.date===d.date?"ТЗ "+(d.taskSource.slot===1?2:1):"",type:"training",age:d.age,date:d.date,place:d.place,time:d.time,subject:d.subject || "Поле",
       eventTitle:d.eventTitle || "",eventNotes:d.eventNotes || "",eventStatus:d.eventStatus || "unknown"
     })),...S.club.schedule || []].sort((a,b)=>a.date.localeCompare(b.date) ||
       String(a.time || "").localeCompare(String(b.time || ""),"ru",{numeric:true}));
@@ -57,11 +57,11 @@ const Calendar=(()=>{
     return {start,end};
   }
   function eventButton(e,wide=false){
-    const status=e.eventStatus,desc=[e.time,e.age,Season.teamName(e.teamId),types[e.type],name(e),e.place,statuses[status]].filter(Boolean).join(" · ");
+    const status=e.eventStatus,desc=[e.time,e.age,Season.teamName(e.teamId),e.session,types[e.type],name(e),e.place,statuses[status]].filter(Boolean).join(" · ");
     return `<button type="button" class="cal-event ${e.type} ${status}" draggable="true" data-event="${key(e)}" title="${es(desc)}" aria-label="${es(desc)}">
       ${wide?`<span>${sd(e.date)}<br>${es(e.time)}</span>`:""}
       <span><b>${status==="done"?"✓ ":status==="cancel"?"× ":""}${wide?"":es((e.time||"").split(/[–—-]/)[0])+" "}${es(name(e))}</b>
-      <small>${es([e.age,Season.teamName(e.teamId),wide?types[e.type]:"",e.subject===name(e)?"":e.subject,e.place].filter(Boolean).join(" · "))}</small></span>
+      <small>${es([e.age,Season.teamName(e.teamId),e.session,wide?types[e.type]:"",e.subject===name(e)?"":e.subject,e.place].filter(Boolean).join(" · "))}</small></span>
       ${wide?`<span>${statuses[status]}</span>`:""}</button>`;
   }
   function grid(items,start,end){
@@ -149,6 +149,7 @@ const Calendar=(()=>{
       <label class="cal-wide">Место<input class="in" name="place" list="calPlaces" value="${es(e?.place)}"></label>
       <datalist id="calPlaces">${options(names(S.club.places))}</datalist>
       <label class="cal-wide">Заметки<textarea class="in" name="eventNotes" rows="2">${es(e?.eventNotes)}</textarea></label></div>
+      ${e?"":'<div class="day-plan"></div>'}
       <div class="ma">${e?.type==="training"?`<a class="btn sm" href="#doc/${e.id}" data-a="mclose">Открыть конспект</a>`:""}
       ${e && isMatch(e) && !match?`<a class="btn sm" href="#matches/${e.id}" data-a="mclose">Карточка матча</a>`:""}
       ${e?'<button type="button" class="ib dg" '+(e.type==="training"?'data-a="ddel" data-id="'+e.id+'"':'data-cal="delete"')+' title="Удалить">'+ic("trash","i s")+'</button>':""}
@@ -174,6 +175,7 @@ const Calendar=(()=>{
       fields.eventTitle.placeholder=game?"Команда, турнир":types[kind];
     }
     update();fields.type.onchange=update;
+    const applyPlan=e?null:Sessions.bind(form,true);
     if(e && e.type!=="training")form.querySelector('[data-cal="delete"]').onclick=()=>{
       if(source!==S)return;
       conf(e.matchData?"Удалить игру вместе с заявкой, планом и итогами?":"Удалить событие?",name(e)+" · "+sd(e.date),"Удалить",async()=>{
@@ -195,6 +197,7 @@ const Calendar=(()=>{
       if(e)next=change(e,data);
       else if(data.type==="training"){
         const d=Object.assign(mkDoc(data.date,data.age,"","",[],data.place,data.time),data);
+        applyPlan(d);
         next={...S,docs:[d,...S.docs]};
       }else{
         const record={...data,id:uid(),upd:Date.now()};
@@ -218,7 +221,7 @@ const Calendar=(()=>{
     render(1);
   });
   document.addEventListener("click",ev=>{
-    const el=ev.target.closest("#schedule [data-cal],#schedule [data-event],.micro-events [data-event],.season-events [data-event]");
+    const el=ev.target.closest("#schedule [data-cal],#schedule [data-event],.mc-app [data-event],.meso-grid [data-event],.season-events [data-event]");
     if(!el)return;
     const {cal,value,event}=el.dataset;
     const day=el.closest("[data-day]")?.dataset.day;
@@ -257,21 +260,13 @@ const Calendar=(()=>{
       state.date=day;render(1);toast("Перенесено на "+sd(day));
     }
   });
+  function applies(m,e){
+    return (e.age===m.age || m.age==="Все возрасты" || e.age==="Все возрасты") &&
+      (!e.teamId || e.teamId===m.teamId);
+  }
   function week(m){
-    const items=records().filter(e=>e.age===m.age || m.age==="Все возрасты");
+    const items=records().filter(e=>applies(m,e));
     return m.days.map(day=>items.filter(e=>e.date===day.date));
   }
-  function microRow(m,print){
-    const days=week(m);
-    if(!days.some(day=>day.length))return "";
-    return '<tr class="micro-events"><td class="mc-lab">Календарь</td>'+days.map(day=>
-      '<td>'+day.map(e=>{
-        const text=es([e.time,name(e),statuses[e.eventStatus]].filter(Boolean).join(" · "));
-        if(print)return "<div>"+text+"</div>";
-        return `<button data-event="${key(e)}">${text}</button>`+
-          (isMatch(e)?`<a class="mc-mini" href="#matches/${e.id}">Карточка матча</a>`:"");
-      }).join("")+'</td>'
-    ).join("")+'</tr>';
-  }
-  return {view,valid,validDoc,microRow,week,isMatch,types,statuses,edit,name,records,key};
+  return {view,valid,validDoc,week,applies,isMatch,types,statuses,subjects,edit,name,records,key,commit};
 })();

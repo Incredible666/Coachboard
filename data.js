@@ -26,6 +26,16 @@ function microWeekday(date){
 function blankDay(){
   return {md:"",nature:"–",place:"",time:"",pre:"",magnitude:"–",volume:"",theory:"",tasks:"",docId:null};
 }
+// Первое занятие остаётся в полях дня, чтобы старые планы открывались без конвертации.
+function daySessions(day){return day.second?[day,day.second]:[day]}
+function unlinkDay(day){
+  for(const slot of daySessions(day)){
+    slot.docId=null;
+    for(const k of ["pre","theory"]){
+      if(slot[k+"Ref"]){delete slot[k+"Ref"];slot[k]=""}
+    }
+  }
+}
 function newMicro(){
   const from=microDate(td(),-((new Date().getDay()+6)%7));
   const days=Array.from({length:7},blankDay);
@@ -76,7 +86,7 @@ function redate(m){
 function missingLinks(state){
   var docs=new Set(state.docs.map(d=>d.id)),micro=new Set(state.micro.map(m=>m.id));
   var missing=0;
-  state.micro.forEach(m=>m.days.forEach(d=>{if(d.docId && !docs.has(d.docId))missing++}));
+  state.micro.forEach(m=>m.days.flatMap(daySessions).forEach(d=>{if(d.docId && !docs.has(d.docId))missing++}));
   state.meso.forEach(m=>m.weeks.forEach(w=>{if(w.microId && !micro.has(w.microId))missing++}));
   return missing;
 }

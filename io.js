@@ -5,7 +5,7 @@
    Печать устроена так: весь CSS приложения копируется в новое
    окно, поверх добавляются правила @page A4 landscape и режим
    .fp.pr (уплотнение). Бланк ТЗ = 2+ листа (карточки по 4 на
-   лист), микроцикл и мезоцикл = 1 лист.
+   лист). В микроцикле до 7 дней на лист, в мезоцикле не разрываем недели.
    ============================================================ */
 "use strict";
 
@@ -45,21 +45,16 @@ try{
   for(let i=0;i<m.days.length;i+=columns)h+=sheet({...m,days:m.days.slice(i,i+columns)});
 }finally{MP=false}
 openPrint("Микроцикл №"+m.weekNo+" · "+sd(m.from)+" – "+sd(m.to)+" · A4 альбомный",h,
-".mc{width:281mm;min-width:0}.mc+.mc{break-before:page}.mc-t tr{break-inside:avoid}.mc-gv,.mc-sv,.mc-t td{overflow-wrap:anywhere;white-space:normal}.mc-t td,.mc-t th{padding:.9mm 1.2mm;font-size:8pt}.mc-lab{font-size:7.6pt}textarea.mc-in{min-height:24mm}")}
+".mc{width:281mm;min-width:0}.mc+.mc{break-before:page}.mc-t tr{break-inside:avoid}.mc-gv,.mc-sv,.mc-t td{overflow-wrap:anywhere;white-space:normal}.mc-t td,.mc-t th{padding:.6mm .8mm;font-size:7.5pt}.mc .mc-sv,.mc-part{font-size:7.3pt;line-height:1.15}.mc-part+.mc-part{margin-top:1px;padding-top:1px}.mc h1{font-size:13pt;margin-bottom:2mm}.mc-gb{margin-bottom:2mm}.mc-g{margin-bottom:.5mm}.mc-gv{font-size:9pt;padding:.25mm}.mc-gn{height:4.5mm;font-size:8pt}")}
 
-/* ---------- ПЕЧАТЬ МЕЗОЦИКЛА (1 лист A4) ---------- */
-function mesPrint(id){var m=S.meso.filter(function(x){return x.id==id})[0];if(!m)return;
-var rows='<tr><th>Неделя</th><th>Фокус</th><th>Нагрузка</th><th>Микроцикл</th><th>Дней / тренировок</th></tr>'+
-m.weeks.map(function(w){var mi=S.micro.filter(function(x){return x.id==w.microId})[0];
-return '<tr><td class="fl">'+es(w.name)+'</td><td class="fl">'+es(w.focus)+'</td><td class="fc">'+es(w.load)+"</td><td>"+
-(mi?es(mi.name)+" ("+sd(mi.from)+")":"—")+'</td><td class="fc">'+
-(mi?mi.days.length+" / "+Cycles.documents(mi).flat().length:"—")+"</td></tr>"}).join("");
-openPrint("Мезоцикл · "+m.name,
-'<div class="fp" style="border:1.5px solid #111;padding:5mm;background:#fff">'+
-'<h1 style="font:700 16pt Georgia,serif;margin-bottom:3mm">'+es(m.name)+"</h1>"+
-'<table class="ft" style="margin-bottom:3mm"><tr><td class="fl">Возраст: '+es(m.age)+'</td><td class="fl">Период: '+sd(m.from)+" – "+sd(m.to)+"</td></tr>"+
-'<tr><td class="fl" colspan="2">Цели: '+es(m.goals)+"</td></tr><tr><td colspan=\"2\">Примечания: "+es(m.notes)+"</td></tr></table>"+TopicUI.summary(m)+
-'<table class="ft">'+rows+"</table></div>",".ft{table-layout:fixed}.ft td,.ft th{overflow-wrap:anywhere;white-space:pre-wrap}.ft tr{break-inside:avoid}")}
+/* ---------- ПЕЧАТЬ МЕЗОЦИКЛА ---------- */
+function mesPrint(id){
+  const m=S.meso.find(x=>x.id===id);
+  if(!m)return;
+  openPrint("Мезоцикл · "+m.name,
+    `<div class="meso-print"><h2>${es(m.name)} · ${es(m.age)} · ${es(Season.teamName(m.teamId))} ${sd(m.from)} – ${sd(m.to)}</h2>
+      <p>${es(m.goals)}</p>${TopicUI.summary(m)}<p>${es(m.notes)}</p>${Meso.grid(m,true)}</div>`);
+}
 
 /* ---------- СКАЧИВАНИЕ ФАЙЛА ---------- */
 function dl(n,o){var b=new Blob([JSON.stringify(o,null,2)],{type:"application/json"}),
@@ -77,7 +72,7 @@ PAR.forEach(function(p){c.p[p[0]]=String((r.p&&r.p[p[0]])||"").slice(0,120)});
 if(r.name)c.name=String(r.name).slice(0,160);
 return c}
 function sDoc(r){if(!r||!Array.isArray(r.cards))return null;
-var d=cl(r);d.id=uid();d.cards=r.cards.map(sCard);
+var d=cl(r);d.id=uid();delete d.taskSource;d.cards=r.cards.map(sCard);
 d.roster=(Array.isArray(r.roster)?r.roster:[]).map(function(x){return{pid:String(x.pid||uid()),name:String(x.name||""),gk:!!x.gk,was:!!x.was,not:!!x.not,grp:!!x.grp,reh:!!x.reh,inj:!!x.inj,ill:!!x.ill,ivn:String(x.ivn||""),subj:String(x.subj||""),t1:!!x.t1,t2:!!x.t2}});
 d.tasks=(Array.isArray(r.tasks)?r.tasks:[]).map(String);
 d.an=Object.assign({struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:"",out:""},r.an||{});

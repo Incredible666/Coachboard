@@ -141,6 +141,43 @@ var Themes=(()=>{
     }
     return Object.fromEntries(Object.keys(kinds).map(k=>[k,lines[k]?[...lines[k]].join("; "):""]));
   }
+  // Темы занимают свободные строки целей. Ручной текст не вытесняем,
+  // даже когда тренер меняет набор тем или уточняет предложенную цель.
+  function microGoals(m,themeIds,map=index(S.club.themes)){
+    const goals=m.goals.map(g=>({...g})),groups=grouped({themeIds},map);
+    for(const goal of goals){
+      if(!goal.topicKind)continue;
+      const text=groups[goal.topicKind];
+      if(text===goal.topicText){delete groups[goal.topicKind];continue}
+      if(goal.t===goal.topicText)goal.t=text || "";
+      else if(goal.topicText && goal.t?.startsWith(goal.topicText)){
+        goal.t=[text,goal.t.slice(goal.topicText.length).replace(/^ *— */,"")].filter(Boolean).join(" — ");
+      }
+      else{
+        delete goal.topicKind;
+        delete goal.topicText;
+        continue;
+      }
+      if(text){
+        goal.topicText=text;
+        delete groups[goal.topicKind];
+      }else{
+        delete goal.topicKind;
+        delete goal.topicText;
+      }
+    }
+    for(const id of themeIds){
+      const kind=map.get(id)?.kind,text=groups[kind];
+      if(!text)continue;
+      let goal=goals.find(g=>g.t===text) || goals.find(g=>!g.t?.trim() && !g.topicKind);
+      if(!goal){goal={c:GC[goals.length%GC.length]};goals.push(goal)}
+      Object.assign(goal,{t:text,topicKind:kind,topicText:text});
+      delete groups[kind];
+    }
+    while(goals.length>4 && !goals.at(-1).t)goals.pop();
+    return goals;
+  }
+
   // В поле задачи хранится итоговая формулировка тренера. При смене темы
   // заменяем только подставленное название, сохраняя введённые уточнения.
   function withTopics(doc,themeIds,map,original=map){
@@ -255,7 +292,20 @@ var Themes=(()=>{
       (a.months===undefined || (Array.isArray(a.months) && [12,24].includes(a.months.length) &&
         a.months.every(m=>isRecord(m) && typeof m.goals==="string" && typeof m.period==="string" &&
           Array.isArray(m.weeks) && m.weeks.length===4 && m.weeks.every(w=>isRecord(w) && references(w,map)))))))return false;
-    return [...state.micro,...state.meso,...state.annual].every(m=>references(m,map));
+    for(const m of state.micro){
+      if(!references(m,map))return false;
+      if(m.themeIds.length && m.goals && !m.goals.some(g=>g.topicKind) && !m.goalsFromTopics){
+        m.goals=microGoals(m,m.themeIds,map);
+        m.goalsFromTopics=true;
+      }
+    }
+    for(const m of state.meso){
+      for(const w of m.weeks){
+        if(w.themeIds!==undefined && !references(w,map))return false;
+        for(const day of w.days || [])if(!references(day,map))return false;
+      }
+    }
+    return [...state.meso,...state.annual].every(m=>references(m,map));
   }
   function usedThemes(records){
     const map=index(S.club.themes),used=new Set();
@@ -270,6 +320,6 @@ var Themes=(()=>{
     return {format:"cb.docs",v:DATA_VERSION,docs,themes:usedThemes([...docs,...docs.flatMap(d=>d.cards)])};
   }
   return {kinds,labels,facets,fieldKeys,fieldNames,finishZone,detail,variantName,builtin,index,fold,clean,same,path,caption,searchText,selected,grouped,withTopics,taskLines,
-    taskOrder,normalize,exportDocs,usedThemes,importLib:(extras,ex)=>merge(S.club.themes,extras,[],true,ex),
+    microGoals,taskOrder,normalize,exportDocs,usedThemes,importLib:(extras,ex)=>merge(S.club.themes,extras,[],true,ex),
     importDocs:(extras,docs)=>merge(S.club.themes,extras,docs,true)};
 })();

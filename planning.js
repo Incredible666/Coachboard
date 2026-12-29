@@ -29,7 +29,13 @@ var Planning=(()=>{
     return [...ages].map(age=>'<option'+(age===current?' selected':'')+'>'+es(age)+'</option>').join("");
   }
 
-  function edit(list,id,copy=false,fromTemplate=false){
+  function teamField(selected){
+    return Season.teams().length?`<label class="f">Команда<select class="in" name="teamId">
+      <option value="">Общий план возраста</option>${Season.teams().map(t=>
+        `<option value="${t.id}" ${selected===t.id?"selected":""}>${es(t.name)}</option>`).join("")}</select></label>`:"";
+  }
+
+  function edit(list,id,copy=false,fromTemplate=false,week=null){
     const source=S, micro=list==="micro", meso=list==="meso", cycle=micro||meso;
     const original=id && S[list].find(p=>p.id===id);
     if(id && !original)return;
@@ -37,6 +43,12 @@ var Planning=(()=>{
       id:uid(),year:fromTemplate?2026:new Date().getFullYear(),name:"",goals:"",themeIds:[],
       age:S.club.ages.includes("U12")?"U12":S.club.ages[0]||"Все возрасты"
     };
+    if(week){
+      const {block,index}=week,dates=Meso.dates(block,index);
+      Object.assign(plan,{from:dates[0],to:dates.at(-1),weekNo:index+1,age:block.age,teamId:block.teamId,
+        name:block.weeks[index].name || plan.name,days:dates.map(blankDay)});
+      redate(plan);
+    }
     if(copy){
       plan.id=uid();
       plan.name+=" (копия)";
@@ -46,7 +58,7 @@ var Planning=(()=>{
       delete plan.taskSource;
       if(micro){
         plan.weekNo=Number(plan.weekNo)+1;
-        plan.days.forEach(day=>{day.docId=null;delete day.taskSource});
+        plan.days.forEach(day=>{unlinkDay(day);delete day.taskSource});
         plan.notes="";
         redate(plan);
       }else plan.weeks.forEach(w=>w.microId=null);
@@ -67,7 +79,9 @@ var Planning=(()=>{
         (micro?'<div class="f"><label for="planWeek">Номер недели</label><input class="in" type="number" min="1" id="planWeek" required value="'+Number(plan.weekNo)+'"></div>':''):
         '<div class="f"><label for="planYear">Календарный год</label><input class="in" type="number" id="planYear" min="1000" max="9999" required value="'+plan.year+'"></div>')+
       '<div class="f"><label for="planAge">Возраст</label><select class="in" id="planAge">'+ageOptions(plan.age)+'</select></div></div>'+
-      (cycle?"":Season.fields(plan))+
+      (cycle?teamField(plan.teamId):Season.fields(plan))+
+      (micro && !original?'<label id="mesoSource" hidden><input class="ck" type="checkbox" checked> <span></span></label>':"")+
+      (meso && !original?'<label><input class="ck" type="checkbox" id="mesoSample"> Заполнить по образцу из тем клуба</label>':"")+
       (micro?'':'<div class="f"><label for="planGoals">'+(meso?'Цели блока':'Цели на год')+'</label><textarea class="in" rows="3" id="planGoals">'+es(plan.goals)+'</textarea></div>')+
       (cycle?'<div id="cycleInfo" class="ms"></div><label id="shrink" hidden><input type="checkbox"> Убрать последние строки с их задачами и связями. Конспекты и события останутся в календаре.</label>':'')+
       (cycle?"":Season.options(plan,fromTemplate))+
@@ -77,15 +91,26 @@ var Planning=(()=>{
       '<button type="submit" class="btn p">'+ic("check","i s")+submit+'</button></div></form>');
     const form=$("#planForm"),error=$("#planError");
     if(!cycle)Season.bindOptions();
-    let count;
+    let count,block;
+    const team=form.elements.teamId;
     if(cycle){
       const start=$("#planFrom"),end=$("#planTo"),days=$("#planDays"),confirm=$("#shrink input");
       const updateEnd=()=>{
         if(micro)end.value=start.value && days.validity.valid?microDate(start.value,days.valueAsNumber-1):"";
         else end.min=start.value;
         count=micro?days.valueAsNumber:periodWeeks(start.value,end.value);
+        if(micro && !original){
+          const age=$("#planAge").value,from=start.value;
+          block=week?.block || Meso.match(from,age,team?.value);
+          if(block){
+            const i=Math.floor((Date.parse(from)-Date.parse(block.from))/604800000);
+            if(!Sessions.compatible(block,age,team?.value) || from>block.to || !block.weeks[i] || block.weeks[i].microId)block=null;
+          }
+          $("#mesoSource").hidden=!block;
+          $("#mesoSource span").textContent=block?"Связать с «"+block.name+"» и перенести план на эти даты":"";
+        }
         const existing=micro?plan.days:plan.weeks;
-        const shrink=count<existing.length;
+        const shrink=!!original && count<existing.length;
         $("#shrink").hidden=!shrink;
         confirm.required=shrink;
         confirm.checked=false;
@@ -93,6 +118,8 @@ var Planning=(()=>{
           (copy?"Копируются только план и задачи. События остаются на своих датах.":micro?"События подбираются по дате и возрасту. При сдвиге цикла они останутся в календаре на исходных датах.":"");
       };
       start.oninput=updateEnd;
+      $("#planAge").onchange=updateEnd;
+      if(team)team.onchange=updateEnd;
       (micro?days:end).oninput=updateEnd;
       updateEnd();
     }
@@ -102,6 +129,8 @@ var Planning=(()=>{
       const candidate=cl(plan);
       candidate.name=$("#planName").value.trim();
       candidate.age=$("#planAge").value;
+      if(team)candidate.teamId=team.value;
+      let mesoRecords;
       if(cycle){
         if(!candidate.name){error.textContent="Введите название цикла.";return}
         candidate.from=$("#planFrom").value;
@@ -111,12 +140,15 @@ var Planning=(()=>{
           error.textContent="Проверьте даты цикла.";return;
         }
         const rows=micro?candidate.days:candidate.weeks;
-        if(count<rows.length && !$("#shrink input").checked)return;
+        if(original && count<rows.length && !$("#shrink input").checked)return;
         while(rows.length<count)rows.push(micro?blankDay():blankWeek(rows.length));
         rows.length=count;
         if(micro){
           candidate.weekNo=$("#planWeek").valueAsNumber;
-          if(original && (original.from!==candidate.from || original.age!==candidate.age))candidate.days.forEach(day=>day.docId=null);
+          if(original && (original.from!==candidate.from || original.age!==candidate.age || (original.teamId || "")!==(candidate.teamId || ""))){
+            candidate.days.forEach(unlinkDay);
+            delete candidate.taskSource;
+          }
           redate(candidate);
         }else candidate.goals=$("#planGoals").value.trim();
       }else{
@@ -125,16 +157,23 @@ var Planning=(()=>{
         if(error.textContent)return;
       }
       candidate.themeIds=U.draft.themeIds;
+      if(micro){
+        if(!original && block && $("#mesoSource input").checked)mesoRecords=Meso.connect(candidate,block);
+        candidate.goals=Themes.microGoals(candidate,candidate.themeIds);
+        candidate.goalsFromTopics=true;
+      }
+      if(meso && $("#mesoSample")?.checked)Meso.populate(candidate);
       candidate.upd=Date.now();
       const records=editing?S[list].map(p=>p===original?candidate:p):[candidate,...S[list]];
       form.inert=true;
       const fill=!cycle && $("#useSeason")?.checked;
       const club=cycle?S.club:Season.withTeam(fill?Season.populate(candidate):S.club,candidate);
-      const saved=await persistDraft({...S,club,[list]:records,updAll:candidate.upd});
+      const saved=await persistDraft({...S,club,...(mesoRecords?{meso:mesoRecords}:{}),[list]:records,updAll:candidate.upd});
       form.inert=false;
       if(source!==S)return;
       if(!saved){error.textContent="Не удалось сохранить план. Повторите попытку.";return}
       if(!cycle)S.club=club;
+      if(mesoRecords)S.meso=mesoRecords;
       S[list]=records;
       S.updAll=candidate.upd;
       if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
@@ -162,5 +201,5 @@ var Planning=(()=>{
     });
   }
 
-  return {annual,edit,removePlan,ageOptions};
+  return {annual,edit,removePlan,ageOptions,teamField};
 })();

@@ -310,7 +310,7 @@ textarea.fi{resize:vertical;min-height:8mm;line-height:1.25;display:block}
 .mc-gb>b{display:block;font-size:11pt;margin-bottom:1.5mm}
 .mc-g{display:flex;align-items:center;gap:2mm;margin-bottom:1.2mm}
 .mc-gn{width:7mm;height:5.4mm;display:grid;place-items:center;font-family:'Segoe UI',system-ui;font-weight:700;font-size:9pt;color:#111;border:1px solid #333;flex:none}
-.mc-gi{flex:1;border:none;border-bottom:1px solid #c9c9c9;background:transparent;font-family:'Segoe UI',system-ui;font-size:10.5pt;color:#111;padding:.8mm 1mm;outline:none}
+.mc-gi{flex:1;field-sizing:content;resize:vertical;border:none;border-bottom:1px solid #c9c9c9;background:transparent;font-family:'Segoe UI',system-ui;font-size:10.5pt;color:#111;padding:.8mm 1mm;outline:none}
 .mc-gi:focus{background:#eef4ff;border-bottom-color:#1436c8}
 .mc-gv{flex:1;font-family:'Segoe UI',system-ui;font-size:10.5pt;padding:.8mm 1mm}
 .mc-t{border-collapse:collapse;width:100%;table-layout:fixed}
@@ -391,9 +391,9 @@ input[type=range].rw{width:70px}
 @media(max-width:600px){.section-links{grid-template-columns:1fr}}
 .fp.ed .prep-line{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:3px 6px}
 .fp.ed .prep-line b{font:600 11px/1.3 "Segoe UI",system-ui;margin:0}
-.fp.ed .fpg>.ft:first-child tr{height:30px}
-.fp.ed .fpg>.ft:first-child td:not(.fl) .fi{padding:4px 0}
-.fp.ed .fpg>.ft:first-child .fi[type=date]{font-size:7pt}
+.fp.ed .fpg>.ft:first-of-type tr{height:30px}
+.fp.ed .fpg>.ft:first-of-type td:not(.fl) .fi{padding:4px 0}
+.fp.ed .fpg>.ft:first-of-type .fi[type=date]{font-size:7pt}
 .mc .mc-wk,.mc .mc-am,.mc .mc-md{color:#111}
 .mc :is(.mc-wk,.mc-am,.mc-md):focus{background:#eaf1ff;box-shadow:inset 0 0 0 1px #1436c8}
 .prep-pick{grid-column:3;grid-row:1;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border:1px solid #b2d8be;border-radius:6px;
@@ -733,8 +733,6 @@ body:has(#priorities[open]){overflow:hidden}
 #calForm .in,#scoutForm .in{margin-top:5px}
 #calForm .mg,#scoutForm .mg{margin:14px 0;grid-template-columns:repeat(2,minmax(0,1fr))}
 .cal-wide{grid-column:1/-1}
-.micro-events button{display:block;width:100%;padding:4px;color:#1436c8;text-align:left;font:12px/1.3 system-ui;overflow-wrap:anywhere}
-.micro-events button:hover{text-decoration:underline}
 .depth-controls label{font-size:13px;color:var(--mu)}
 .depth-controls select{margin-left:5px}
 .depth-layout{display:grid;grid-template-columns:clamp(320px,29vw,402px) minmax(0,1fr);gap:18px;align-items:start}
@@ -834,7 +832,7 @@ body:has(#priorities[open]){overflow:hidden}
 /* Циклы и перенос задач */
 .cycle-summary,.cycle-weeks,.cycle-weeks article,#toSession,#toMicro,#fillCycle,.game-body,.game-group{display:grid;gap:14px;min-width:0}
 .cycle-summary,.cycle-weeks{margin:14px 0}
-.cycle-row{display:grid;grid-template-columns:1fr 2fr 1fr 2fr;gap:14px;align-items:start}
+.cycle-row{display:grid;grid-template-columns:1fr 2fr 1.4fr 1fr 1.25fr;gap:14px;align-items:start}
 .cycle-row label,.cycle-summary label,#toSession label,#toMicro label,.game-body label{display:grid;gap:6px;min-width:0;font-size:13px;color:var(--mu)}
 .cycle-row .in,.cycle-summary .in,.game-body .in{width:100%;min-width:0}
 .cycle-weeks .shared,.game-body .shared{color:var(--am)}
@@ -859,7 +857,7 @@ body:has(#priorities[open]){overflow:hidden}
 .mcw .mc-gi{min-width:0}
 .mcw .mc-gb{width:min(100%,90vw);position:sticky;left:10px}
 .mcw .mc h1{width:min(100%,90vw);position:sticky;left:10px;overflow-wrap:anywhere}
-.mcw .mc-t tr:nth-child(-n+2) td{text-align:left}
+.mcw .mc-t .mc-hd,.mc-am{text-align:center}
 .mcw .mc-am{max-width:48vw}
 
 /* Матчевая деятельность */
@@ -980,4 +978,85 @@ body:has(#priorities[open]){overflow:hidden}
  .season-scroll th,.season-scroll thead th:first-child,.season-year thead th:nth-child(2),.season-year th[scope=row]{width:136px}
  .season-year th[rowspan],.season-year thead th:first-child{width:39px}
  .season-year th[scope=row],.season-year thead th:nth-child(2){left:39px}
+}
+
+/* Занятия одного дня и сравнение плана с конспектом */
+.mc-switch{display:flex;gap:3px;margin:5px auto 0;background:#edf1ef;padding:2px;border-radius:6px;max-width:190px}
+.mc-switch button{flex:1;padding:5px 0;font:600 11px system-ui;color:#265446;border-radius:5px;white-space:nowrap}
+.mc-switch button[aria-pressed=true]{background:#175942;color:white}
+.mc-switch button:hover,.mc-switch button:focus-visible{box-shadow:0 0 0 1px #217658}
+.mc-tasks td:not(.mc-lab){vertical-align:top}
+.mc-t .mc-sel{font-size:11px;text-overflow:ellipsis}
+.mc-t .mc-sel+.mc-in{margin-top:3px}
+.mc-dates{font:600 10pt system-ui}
+.mc-part{display:flex;align-items:baseline;gap:4px;text-align:left;overflow-wrap:anywhere;font:7.5pt system-ui}
+.mc-part .mc-sv{font-size:7.5pt;min-width:0}
+.mc-part+.mc-part{border-top:1px dotted #999;margin-top:3px;padding-top:3px}
+.mc-part b{white-space:nowrap;flex-shrink:0;color:#14563f;font-weight:800}
+.session-strip,.session-meta{border:1px solid #111;border-bottom:0;font:8pt/1.35 system-ui}
+.session-strip{display:flex;align-items:center;text-align:center;background:#f3f6f3}
+.session-strip label,.session-strip>b{padding:1mm;min-width:0}
+.session-strip label{flex:1;border-left:1px solid #aaa}
+.session-strip label:first-child{border:0}
+.session-strip label:last-child{flex:1.5}
+.session-meta{padding:1mm 2mm;overflow-wrap:anywhere}
+.fp.pr :is(.session-strip,.session-meta){font-size:6.5pt}
+.fp.pr .session-strip label{padding:.3mm}
+#newSession .mg,#toSession .mg{grid-template-columns:repeat(2,minmax(0,1fr))}
+#newSession .in,#toSession .in,.day-plan .in{min-width:0}
+.day-plan:not(:empty),#mesoDay,#compareSession{display:grid;gap:12px;margin:12px 0}
+.day-plan label,.day-plan small{font-size:13px;color:var(--mu);overflow-wrap:anywhere}
+.day-plan small{white-space:pre-line}
+#compareSession .ma{position:sticky;bottom:0;background:var(--sf);padding:10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:start;border-top:1px solid var(--ln);padding-top:12px;font-size:14px}
+.pair>b,.pair select{grid-column:1/-1}
+.pair div{white-space:pre-line;overflow-wrap:anywhere}
+.pair small{display:block;color:var(--mu);margin-bottom:4px}
+.plan-link,.week-head,.week-link,.meso-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.plan-link{margin:12px 0}
+.plan-link a{color:var(--li);font-size:14px}
+.meso-hint{border-left:3px solid var(--te);background:var(--s2);border-radius:8px;display:grid;gap:6px;padding:12px;margin:10px 0;font-size:13px;overflow-wrap:anywhere}
+.meso-hint strong{color:var(--te)}
+.meso-hint div{display:grid;grid-template-columns:150px 1fr;gap:6px}
+.meso-hint b{font-weight:500;color:var(--mu)}
+.meso-hint span,.meso-ex,.meso-extra{white-space:pre-line}
+
+/* Недельные блоки мезоцикла */
+.cycle-weeks article{grid-template-columns:minmax(0,1fr)}
+.week-head span{color:var(--li);font-size:14px;overflow-wrap:anywhere}
+.week-link label{display:flex;align-items:center;color:var(--mu);gap:10px;font-size:13px;max-width:100%}
+.week-link select{width:auto;min-width:0;max-width:450px;text-overflow:ellipsis}
+.meso-scroll{overflow-x:auto;border-radius:10px;border:1px solid var(--l2)}
+.meso-grid{border-collapse:collapse;table-layout:fixed;width:100%;font-size:13px;line-height:1.4}
+.cycle-weeks .meso-grid{min-width:calc(142px * var(--days))}
+.meso-grid th{font-weight:700;background:var(--s3);color:var(--ch)}
+.meso-grid th,.meso-grid td{padding:9px 7px;border-right:1px solid var(--ln);overflow-wrap:anywhere}
+.meso-grid td{vertical-align:top;background:var(--b2)}
+.meso-grid .reserved{background:var(--sf)}
+.meso-grid :is(th,td):last-child{border-right:none}
+.meso-grid :is(strong,b,small){display:block}
+.meso-grid button:not(.meso-actions button){display:block;width:100%;text-align:left;margin-bottom:6px;color:var(--sk);font-weight:650;overflow-wrap:anywhere}
+.meso-grid button.game{color:var(--am)}
+.meso-grid button.rest{color:var(--te)}
+.meso-grid button:hover{text-decoration:underline}
+.meso-ex,.meso-extra{border-top:1px solid var(--ln);margin-top:8px;padding-top:7px;color:var(--mu)}
+.meso-extra{color:var(--te)}
+.meso-actions{gap:4px;justify-content:space-between;margin-top:10px}
+.meso-actions button{font-size:11px;color:var(--li);padding:5px 0;font-weight:600}
+.meso-print{width:281mm;margin:auto;background:white;color:#111;font:8pt/1.2 system-ui;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.meso-print h2{font-size:12pt;color:#111}
+.meso-print p{white-space:pre-line}
+.meso-paper{margin:2mm 0;break-inside:avoid}
+.meso-paper .meso-scroll{border:0;border-radius:0;overflow:visible}
+.meso-paper .meso-grid{font-size:7.3pt;line-height:1.15}
+.meso-paper .meso-grid th,.meso-paper .meso-grid td{background:white;border:1px solid #444;color:#111;padding:1mm}
+.meso-paper .meso-grid th{background:#d6eac9}
+.meso-paper>div:not(.meso-scroll){background:#fff1cc;padding:.7mm}
+.meso-paper :is(.meso-ex,.meso-extra){color:#111;border-color:#aaa;margin-top:1mm;padding-top:1mm}
+@media(max-width:600px){
+  .meso-hint div{grid-template-columns:1fr;gap:1px}
+  .week-link label{display:grid;min-width:0;width:100%;grid-template-columns:minmax(0,1fr)}
+  .week-link select{max-width:100%}
+  #newSession .mg,#toSession .mg{grid-template-columns:minmax(0,1fr)}
+  .cycle-weeks article{padding:10px}
 }

@@ -50,6 +50,12 @@ return '<div class="fcd" draggable="'+(PR?"false":"true")+'" data-dc="'+c.id+'">
 tk=TopicUI.taskFields(d);
 
 var p1='<div class="fpg">'+
+'<div class="session-strip">'+
+(d.taskSource?.microId?'<b>ТЗ '+(d.taskSource.slot===1?2:1)+'</b>':"")+
+'<label>Вид '+F(d.subject || "Поле","s|subject")+'</label><label>Место / размер поля '+F(d.place,"s|place")+'</label>'+
+'<label>Объём (мин) '+F(d.duration,"s|duration")+'</label><label>Теория '+F(d.theory,"s|theory")+'</label></div>'+
+(d.cycleWeek?'<div class="session-meta">Неделя № '+es(d.cycleWeek)+(d.amplua?" · Работа по амплуа: "+es(d.amplua):"")+
+(d.cycleGoals?" · Цели: "+es(d.cycleGoals).replace(/\n/g," • "):"")+'</div>':"")+
 '<table class="ft" style="margin-bottom:1.6mm"><colgroup><col style="width:44%"><col style="width:7%"><col style="width:11%"><col style="width:8%"><col style="width:8%"><col style="width:6%"><col style="width:8%"><col style="width:8%"></colgroup>'+
 '<tr><td rowspan="6" class="fl" style="vertical-align:top;padding:1mm;font-size:'+(PR?"7pt":"8.5pt")+'"><div style="margin-bottom:.5mm">Задачи ТЗ:</div>'+tk+'</td>'+
 '<td class="fc">Этап</td><td>'+F(d.stage,"s|stage")+'</td><td class="fc">Возраст</td><td>'+F(d.age,"s|age")+'</td><td class="fc">Дата</td><td>'+(PR?'<div class="fv">'+sd(d.date)+"</div>":'<input type="date" class="fi" data-b="s|date" value="'+d.date+'">')+'</td><td class="fc">Время</td></tr>'+
@@ -85,44 +91,98 @@ return ta?'<div class="mc-sv" style="text-align:left;font-size:7.4pt">'+s.replac
 return ta?'<textarea class="mc-in" data-b="'+b+'">'+es(v)+"</textarea>":'<input class="mc-in" data-b="'+b+'" value="'+es(v)+'">'}
 function mSel(v,b,opts,cls){
 if(MP)return '<div class="mc-sv '+cls+'">'+es(v||"–")+"</div>";
-return '<select class="mc-in '+cls+'" data-b="'+b+'">'+opts.map(function(o){return "<option"+(v==o?" selected":"")+">"+o+"</option>"}).join("")+"</select>"}
+return '<select class="mc-in '+cls+'" data-b="'+b+'">'+[...new Set([...opts,v].filter(Boolean))].map(function(o){return "<option"+(v==o?" selected":"")+">"+es(o)+"</option>"}).join("")+"</select>"}
 function magCls(v){return v=="Выходной"?"mc-off":v=="Игра"?"mc-game":""}
 function dayCls(v){return v=="Выходной"?"mc-doff":v=="Игра"?"mc-dgame":""}
 
 function sheet(m){
-var g=m.goals.map(function(x,i){
-return '<div class="mc-g"><span class="mc-gn" style="background:'+GC[i]+'">'+(i+1)+".</span>"+
-(MP?'<span class="mc-gv">'+es(x.t||"–")+"</span>":'<input class="mc-gi" data-b="mg|'+m.id+"|"+i+'" value="'+es(x.t)+'" placeholder="Цель микроцикла №'+(i+1)+'">')+"</div>"}).join("");
-function cells(fn){return m.days.map(fn).join("")}
-var rows=
-'<tr><td colspan="'+(m.days.length+1)+'" class="mc-hd">Неделя № '+(MP?m.weekNo:'<input class="mc-wk" type="number" min="1" data-b="mi|'+m.id+'|weekNo" value="'+m.weekNo+'">')+"</td></tr>"+
-'<tr><td colspan="'+(m.days.length+1)+'" class="mc-hd" style="font-size:9pt">Работа по амплуа: '+(MP?es(m.amplua||"–"):'<input class="mc-am" data-b="mi|'+m.id+'|amplua" value="'+es(m.amplua)+'">')+"</td></tr>"+
-'<tr><td class="mc-lab">Характер физической<br>нагрузки</td>'+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'">'+mSel(d.nature,"mi|"+m.id+"|d|"+i+"|nature",NAT,"")+"</td>"})+"</tr>"+
-'<tr><td class="mc-lab">Даты:</td>'+cells(function(d){return '<td style="font-family:Segoe UI,system-ui;font-size:10pt">'+sd(d.date)+"</td>"})+"</tr>"+
-'<tr><td class="mc-lab">День недели</td>'+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'"><span>'+d.wd+". </span>"+(MP?'<span class="mc-sv" style="display:inline">'+es(d.md)+"</span>":'<input class="mc-md" data-b="mi|'+m.id+"|d|"+i+'|md" value="'+es(d.md)+'">')+"</td>"})+"</tr>"+
-["place|Место тренировки /<br>Размер поля","time|Время","pre|Работа ДО тренировки"].map(function(f){var k=f.split("|");
-return '<tr><td class="mc-lab">'+k[1]+"</td>"+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'">'+mIn(d[k[0]],"mi|"+m.id+"|d|"+i+"|"+k[0])+"</td>"})+"</tr>"}).join("")+
-'<tr><td class="mc-lab">Величина</td>'+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'">'+mSel(d.magnitude,"mi|"+m.id+"|d|"+i+"|magnitude",MAG,magCls(d.magnitude))+"</td>"})+"</tr>"+
-["volume|Объем","theory|Теоретические занятия"].map(function(f){var k=f.split("|");
-return '<tr><td class="mc-lab">'+k[1]+"</td>"+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'">'+mIn(d[k[0]],"mi|"+m.id+"|d|"+i+"|"+k[0])+"</td>"})+"</tr>"}).join("")+
-'<tr><td class="mc-lab">Задачи:</td>'+cells(function(d,i){return '<td class="'+dayCls(d.magnitude)+'" style="vertical-align:top">'+mIn(d.tasks,"mi|"+m.id+"|d|"+i+"|tasks",1)+(MP?"":`<button class="mc-mini" data-a="dayGoals" data-id="${m.id}" data-i="${i}">Из целей цикла</button>`)+"</td>"})+"</tr>";
-rows+=Calendar.microRow(m,MP);
-if(!MP){
-  const groups=Cycles.documents(m);
-  const refs=S.docs.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(o=>
-    [o.id,sd(o.date)+" · "+o.age+" · "+(o.eventTitle || o.time || "Тренировка")]);
-  rows+='<tr class="mc-app"><td class="mc-lab">Занятия дня</td>'+cells((day,i)=>{
-    const attrs=`data-id="${m.id}" data-i="${i}"`;
-    const links=groups[i].map(d=>`<div class="cycle-doc"><a class="mc-mini" href="#doc/${d.id}">${es(d.time || "Открыть ТЗ")}</a>
-      <button class="mc-mini" data-a="mctasks" data-doc="${d.id}" ${attrs}>Передать задачи</button></div>`).join("");
-    const manual=day.docId && !groups[i].some(d=>d.id===day.docId);
-    return `<td>${links}<button class="mc-mini" data-a="mcdaynew" ${attrs}>＋ Занятие</button>
-      <button class="mc-mini" data-a="mcevent" ${attrs}>＋ Событие</button>
-      <div class="cycle-ref">Ссылка на ТЗ
-      <select class="mc-sel" data-b="mi|${m.id}|d|${i}|docId"><option value="">Не выбрано</option>
-      ${refs.map(([id,text])=>`<option value="${id}" ${id===day.docId?"selected":""}>${es(text)}</option>`).join("")}</select>
-      ${day.docId?S.docs.some(d=>d.id===day.docId)?`<a class="mc-mini" href="#doc/${day.docId}">Открыть</a>${manual?"Вне расписания дня. В расчёт не входит.":""}`:"Занятие не найдено":""}</div></td>`;
-  })+"</tr>";
+  const events=Calendar.week(m),groups=Cycles.documents(m);
+  const goals=m.goals.map((g,i)=>`<div class="mc-g">
+    <span class="mc-gn" style="background:${GC[i%GC.length]}">${i+1}.</span>
+    ${MP?`<span class="mc-gv">${es(g.t || "–")}</span>`:
+      `<textarea class="mc-gi" rows="1" data-b="mg|${m.id}|${i}" placeholder="Цель микроцикла №${i+1}">${es(g.t)}</textarea>`}
+    </div>`).join("");
+  const attrs=i=>`data-id="${m.id}" data-i="${i}"`;
+  const bind=(i,key)=>"mi|"+m.id+"|"+(Cycles.active(m,i)?"second":"d")+"|"+i+"|"+key;
+  const row=(label,cells,cls="")=>`<tr class="${cls}"><td class="mc-lab">${label}</td>${m.days.map((day,i)=>
+    `<td class="${dayCls(MP && day.second?"":daySessions(day)[Cycles.active(m,i)].magnitude)}">${cells(day,i)}</td>`).join("")}</tr>`;
+  function switches(day,i){
+    if(MP)return "";
+    const n=Cycles.active(m,i);
+    return `<div class="mc-switch">
+      ${daySessions(day).map((s,k)=>`<button data-a="mcSlot" ${attrs(i)} data-slot="${k}" aria-pressed="${n===k}">${Sessions.training(s)?"ТЗ "+(k+1):es(s.magnitude)}</button>`).join("")}
+      ${!day.second?`<button data-a="mcSecond" ${attrs(i)}>＋ ТЗ 2</button>`:""}
+    </div>`;
+  }
+  function activity(ctx,key){
+    const choices=Sessions.activities(ctx,events[ctx.i]);
+    const ref=ctx.s[key+"Ref"],shown=Sessions.value(ctx,key,events[ctx.i]);
+    if(MP)return mIn(shown,"");
+    const label=key==="pre"?"Работа до тренировки":"Теоретические занятия";
+    if(key==="theory")choices.sort((a,b)=>Number(b.subject==="Теория")-Number(a.subject==="Теория"));
+    return `<select class="mc-sel" data-activity="${key}" ${attrs(ctx.i)} aria-label="${label} · ${sd(ctx.day.date)}">
+      <option value="">${ref && !shown?"Событие недоступно":choices.length?"Из плана дня":"Нет мероприятий"}</option>
+      ${choices.map(e=>`<option value="${Calendar.key(e)}" ${ref===Calendar.key(e)?"selected":""}>${es(Sessions.eventTitle(e))}</option>`).join("")}
+      </select>${ref && shown?"":mIn(shown,bind(ctx.i,key))}`;
+  }
+  function field(ctx,key){
+    const {day,s,i}=ctx,b=bind(i,key);
+    if(key==="md")return `${es(day.wd)}. ${MP?es(s.md):`<input class="mc-md" data-b="${b}" value="${es(s.md)}">`}`;
+    if(key==="subject")return Sessions.training(s)?mSel(s.subject || "Поле",b,Calendar.subjects.training,""):es(s.magnitude);
+    if(key==="nature")return mSel(s.nature,b,[...NAT,...S.club.regimes],"");
+    if(key==="magnitude")return mSel(s.magnitude,b,[...MAG,...S.club.loads],magCls(s.magnitude));
+    if(key==="pre" || key==="theory")return activity(ctx,key);
+    if(key==="tasks"){
+      if(!Sessions.training(s))return "–";
+      return mIn(s.tasks,b,1)+(MP?"":`<button class="mc-mini" data-a="dayGoals" ${attrs(i)}>${day.second?"ТЗ "+(ctx.n+1)+" · ":""}Из целей цикла</button>`);
+    }
+    return mIn(s[key],b);
+  }
+  function content(day,i,key){
+    if(MP && day.second)return daySessions(day).map((s,n)=>
+      `<div class="mc-part"><b>${key==="subject"?"ТЗ ":""}${n+1}</b>${field(Sessions.at(m,i,n),key)}</div>`).join("");
+    return field(Sessions.at(m,i,Cycles.active(m,i)),key);
+  }
+  const header=(label,content)=>`<tr><td colspan="${m.days.length+1}" class="mc-hd">${label} ${content}</td></tr>`;
+  let rows=header("Неделя №",MP?es(m.weekNo):`<input class="mc-wk" type="number" min="1" data-b="mi|${m.id}|weekNo" value="${es(m.weekNo)}">`)+
+    header("Работа по амплуа:",MP?es(m.amplua || "–"):`<input class="mc-am" data-b="mi|${m.id}|amplua" value="${es(m.amplua)}">`)+
+    row("Даты",(day,i)=>sd(day.date)+switches(day,i),"mc-dates");
+  for(const [key,label] of [["md","День недели"],["subject","Вид занятия"],["nature","Характер физической нагрузки"],
+    ["place","Место тренировки /<br>Размер поля"],["time","Время"],["pre","Работа ДО тренировки"],
+    ["magnitude","Величина"],["volume","Объём (мин)"],["theory","Теоретические занятия"],["tasks","Задачи ТЗ"]]){
+    rows+=row(label,(day,i)=>content(day,i,key),key==="tasks"?"mc-tasks":"");
+  }
+  if(!MP){
+    const refs=S.docs.slice().sort((a,b)=>b.date.localeCompare(a.date)).map(o=>
+      [o.id,sd(o.date)+" · "+o.age+" · "+(o.eventTitle || o.time || "Тренировка")]);
+    rows+=row("Занятия дня",(day,i)=>{
+      const n=Cycles.active(m,i),ctx=Sessions.at(m,i,n),s=ctx.s;
+      const links=groups[i].map(d=>{
+        const target=daySessions(day).map((_,k)=>Sessions.at(m,i,k)).find(c=>Sessions.matches(c,d));
+        const title=[target?"ТЗ "+(target.n+1):"",d.time,d.eventTitle || d.subject].filter(Boolean).join(" · ");
+        return `<div class="cycle-doc">
+          <a class="mc-mini" href="#doc/${d.id}">${es(title || "Открыть ТЗ")}</a>
+          <button class="mc-mini" data-event="d-${d.id}">Изменить событие</button>
+          ${target && Sessions.training(target.s)?Sessions.button(target,d):""}
+          ${Sessions.training(target?.s || s) && (target || !Sessions.linked(ctx) && !d.taskSource?.microId)?`<button class="mc-mini" data-a="mctasks" data-doc="${d.id}" ${attrs(i)}>Передать задачи</button>`:""}</div>`;
+      }).join("");
+      const games=events[i].filter(e=>Calendar.isMatch(e) && e.eventStatus!=="cancel").map(e=>
+        `<a class="mc-mini mc-game" href="#matches/${e.id}">${es(Sessions.eventTitle(e))}</a>`).join("");
+      const manual=s.docId && !groups[i].some(d=>d.id===s.docId);
+      const auto=Sessions.linked(ctx)?.taskSource?.microId===m.id;
+      const next=Sessions.linked(ctx)?1-n:n,canCreate=!Sessions.linked(Sessions.at(m,i,next)) && (!day.second || Sessions.training(daySessions(day)[next]));
+      return `${games}${links}
+        ${canCreate && Sessions.training(s)?`<button class="mc-mini" data-a="mcdaynew" ${attrs(i)}>＋ Создать ТЗ ${next+1}</button>`:""}
+        <button class="mc-mini" data-a="mcevent" ${attrs(i)}>＋ Событие</button>
+        <div class="cycle-ref" ${auto && !manual?"hidden":""}>Ссылка на ТЗ ${n+1}
+        <select class="mc-sel" data-b="${bind(i,"docId")}"><option value="">Не выбрано</option>
+          ${refs.map(([id,text])=>`<option value="${id}" ${id===s.docId?"selected":""}>${es(text)}</option>`).join("")}</select>
+        ${manual?S.docs.some(d=>d.id===s.docId)?`<a class="mc-mini" href="#doc/${s.docId}">Открыть</a> Вне расписания дня. В расчёт не входит.`:"Занятие не найдено":""}</div>
+        ${n?`<button class="mc-mini" data-a="mcRemove" ${attrs(i)}>Убрать ТЗ 2</button>`:""}`;
+    },"mc-app");
+  }
+  return `<div class="mc"${MP?"":' style="min-width:'+Math.max(1090,250+158*m.days.length)+'px"'}>
+    <h1>${es(m.name)} · ${es(m.age)} ${es(Season.teamName(m.teamId))} · ${sd(m.days[0]?.date)} – ${sd(m.days.at(-1)?.date)}</h1>
+    <div class="mc-gb"><b>Цели:</b>${goals}</div>
+    <table class="mc-t"><colgroup><col style="width:52mm">${m.days.map(()=>"<col>").join("")}</colgroup>${rows}</table></div>`;
 }
-return '<div class="mc"'+(MP?"":' style="min-width:'+Math.max(1090,250+148*m.days.length)+'px"')+'><h1>'+es(m.name)+' · '+es(m.age)+' · '+sd(m.days[0]?.date)+' – '+sd(m.days.at(-1)?.date)+'</h1>'+TopicUI.summary(m)+'<div class="mc-gb"><b>Цели:</b>'+g+"</div>"+
-'<table class="mc-t"><colgroup><col style="width:52mm">'+m.days.map(function(){return "<col>"}).join("")+"</colgroup>"+rows+"</table></div>"}
