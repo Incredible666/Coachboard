@@ -26,7 +26,7 @@ const Calendar=(()=>{
   }
   function records(){
     return [...S.docs.filter(d=>dateOK(d.date)).map(d=>({
-      id:d.id,type:"training",age:d.age,date:d.date,place:d.place,time:d.time,subject:d.subject || "Поле",
+      id:d.id,teamId:d.teamId,type:"training",age:d.age,date:d.date,place:d.place,time:d.time,subject:d.subject || "Поле",
       eventTitle:d.eventTitle || "",eventNotes:d.eventNotes || "",eventStatus:d.eventStatus || "unknown"
     })),...S.club.schedule || []].sort((a,b)=>a.date.localeCompare(b.date) ||
       String(a.time || "").localeCompare(String(b.time || ""),"ru",{numeric:true}));
@@ -57,11 +57,11 @@ const Calendar=(()=>{
     return {start,end};
   }
   function eventButton(e,wide=false){
-    const status=e.eventStatus,desc=[e.time,e.age,types[e.type],name(e),e.place,statuses[status]].filter(Boolean).join(" · ");
+    const status=e.eventStatus,desc=[e.time,e.age,Season.teamName(e.teamId),types[e.type],name(e),e.place,statuses[status]].filter(Boolean).join(" · ");
     return `<button type="button" class="cal-event ${e.type} ${status}" draggable="true" data-event="${key(e)}" title="${es(desc)}" aria-label="${es(desc)}">
       ${wide?`<span>${sd(e.date)}<br>${es(e.time)}</span>`:""}
       <span><b>${status==="done"?"✓ ":status==="cancel"?"× ":""}${wide?"":es((e.time||"").split(/[–—-]/)[0])+" "}${es(name(e))}</b>
-      <small>${es([e.age,wide?types[e.type]:"",e.subject===name(e)?"":e.subject,e.place].filter(Boolean).join(" · "))}</small></span>
+      <small>${es([e.age,Season.teamName(e.teamId),wide?types[e.type]:"",e.subject===name(e)?"":e.subject,e.place].filter(Boolean).join(" · "))}</small></span>
       ${wide?`<span>${statuses[status]}</span>`:""}</button>`;
   }
   function grid(items,start,end){
@@ -132,7 +132,7 @@ const Calendar=(()=>{
     }
     return {...S,club:{...S.club,schedule:S.club.schedule.map(x=>x.id===e.id?{...x,...changes,upd}:x)}};
   }
-  function edit(e,day,cycleAge){
+  function edit(e,day,cycleAge,teamId){
     const source=S,match=rt().p==="matches";
     const type=e?.type || (match || cycleAge?"match":state.type || "training");
     const ages=[...new Set([...S.club.ages,e?.age,cycleAge].filter(Boolean))];
@@ -144,6 +144,7 @@ const Calendar=(()=>{
       <label>Дата<input class="in" type="date" name="date" required min="1001-01-01" max="9998-12-31" value="${e?.date || day || state.date}"></label>
       <label>Время<input class="in" name="time" placeholder="15:30 – 17:00" value="${es(e?.time)}"></label>
       <label>Возраст<select class="in" name="age">${options(names(ages.length?ages:["Все возрасты"]),age)}</select></label>
+      ${Season.teams().length?`<label>Команда<select class="in" name="teamId">${options({"":"Все команды возраста",...Object.fromEntries(Season.teams().map(t=>[t.id,t.name]))},e?.teamId || teamId)}</select></label>`:""}
       <label>Статус<select class="in" name="eventStatus">${options(statuses,e?.eventStatus || "plan")}</select></label>
       <label class="cal-wide">Место<input class="in" name="place" list="calPlaces" value="${es(e?.place)}"></label>
       <datalist id="calPlaces">${options(names(S.club.places))}</datalist>

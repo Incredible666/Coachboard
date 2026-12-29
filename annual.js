@@ -73,9 +73,54 @@ const Season=(()=>{
     }))));
   }
   const fits=(e,age)=>age==="Все возрасты" || e.age==="Все возрасты" || e.age===age;
-  function missing(age){
-    const busy=new Set((S.club.schedule || []).filter(e=>Calendar.isMatch(e) && fits(e,age)).map(e=>e.date));
-    return fixtures().filter(e=>!busy.has(e.date));
+  const start=p=>p.from || p.year+"-01-01";
+  const end=p=>p.to || p.year+"-12-31";
+  const teams=()=>S.club.planTeams || [];
+  const teamName=id=>teams().find(t=>t.id===id)?.name || "";
+  const caption=p=>[start(p)===p.year+"-01-01" && end(p)===p.year+"-12-31"?p.year:
+    sd(start(p))+" – "+sd(end(p)),p.age,teamName(p.teamId)].filter(Boolean).join(" · ");
+  const includes=(p,date)=>date>=start(p) && date<=end(p);
+  const belongs=(p,e)=>e.teamId?e.teamId===p.teamId:fits(e,p.age);
+  function missing(p){
+    const busy=new Set((S.club.schedule || []).filter(e=>Calendar.isMatch(e) && belongs(p,e)).map(e=>e.date));
+    return fixtures().filter(e=>includes(p,e.date) && !busy.has(e.date));
+  }
+  function fields(p){
+    return `<div class="f"><label for="planTeam">Команда</label>
+      <input class="in" id="planTeam" list="planTeams" maxlength="80" placeholder="Название или пусто для всего возраста" value="${es(teamName(p.teamId))}">
+      <datalist id="planTeams">${teams().map(t=>'<option value="'+es(t.name)+'"></option>').join("")}</datalist></div>
+      <div class="mg"><label class="f">Начало сезона<input class="in" id="seasonFrom" type="date" required min="1000-01-01" max="9999-12-31" value="${start(p)}"></label>
+      <label class="f">Конец сезона<input class="in" id="seasonTo" type="date" required min="1000-01-01" max="9999-12-31" value="${end(p)}"></label></div>`;
+  }
+  const findTeam=()=>teams().find(t=>t.name.toLowerCase()===$("#planTeam").value.trim().toLowerCase());
+  function configure(p){
+    p.from=$("#seasonFrom").value;
+    p.to=$("#seasonTo").value;
+    p.year=Number(p.from.slice(0,4));
+    if(p.to<p.from || Number(p.to.slice(0,4))>p.year+1)
+      return "Выберите окончание не раньше начала, в том же или следующем году.";
+    const name=$("#planTeam").value.trim();
+    p.teamId=findTeam()?.id || (name?uid():"");
+    p.seasonId ||= uid();
+    if(S.annual.some(q=>q.id!==p.id && (p.teamId?q.teamId===p.teamId:!q.teamId && q.age===p.age)
+      && start(q)<=p.to && end(q)>=p.from))return "На этот период уже есть план команды или возрастной группы.";
+  }
+  function withTeam(club,p){
+    if(!p.teamId || teamName(p.teamId))return club;
+    return {...club,planTeams:[...teams(),{id:p.teamId,name:$("#planTeam").value.trim()}]};
+  }
+  // В старой сетке январь всегда имеет индекс 0. Повторные месяцы
+  // длинного сезона храним во втором блоке, не сдвигая прежние темы.
+  function slots(p){
+    const first=ym(start(p)).m,last=ym(end(p)).m+12*(Number(end(p).slice(0,4))-p.year);
+    return Array.from({length:last-first+1},(_,n)=>{
+      const index=first+n,m=index%12,y=p.year+Math.floor(index/12);
+      return {i:n<12?m:m+12,m,y,key:y+"-"+pad(m+1),label:MON[m]+(last>=12?" "+y:"")};
+    });
+  }
+  function grid(p){
+    const months=p.months || empty();
+    return months.length===12 && slots(p).length>12?months.concat(empty()):months;
   }
   function options(plan,fromTemplate){
     if(weeks(plan).some(w=>w.themeIds.length) || plan.months?.some(m=>m.goals || m.period))return "";
@@ -86,23 +131,30 @@ const Season=(()=>{
     </div>`;
   }
   function bindOptions(){
+    const year=$("#planYear"),from=$("#seasonFrom"),to=$("#seasonTo");
+    year.oninput=()=>{
+      if(year.value.length!==4)return;
+      from.value=year.value+"-01-01";
+      to.value=year.value+"-12-31";
+    };
+    from.oninput=()=>{if(from.value)year.value=from.value.slice(0,4)};
     const toggle=$("#useSeason");
     if(!toggle)return;
     const update=()=>{
-      const count=missing($("#planAge").value).length;
-      $("#seasonGames").hidden=!toggle.checked || $("#planYear").value!=="2026" || !count;
+      const count=missing({age:$("#planAge").value,teamId:findTeam()?.id,from:from.value,to:to.value}).length;
+      $("#seasonGames").hidden=!toggle.checked || !count;
       $("#addFixtures").checked=false;
       $("#seasonGames span").textContent="Добавить в общий календарь матчи 2026 без соперников ("+count+"). Даты с играми пропускаются.";
     };
-    for(const field of [toggle,$("#planYear"),$("#planAge")])field.addEventListener("input",update);
+    for(const field of [toggle,year,from,to,$("#planTeam"),$("#planAge")])field.addEventListener("input",update);
     update();
   }
   function populate(plan){
     const {months,items}=template();
     plan.months=months;
     const club={...S.club,themes:items};
-    if(plan.year===2026 && $("#addFixtures").checked){
-      club.schedule=[...club.schedule || [],...missing(plan.age).map(e=>({...e,id:uid(),age:plan.age}))];
+    if($("#addFixtures").checked){
+      club.schedule=[...club.schedule || [],...missing(plan).map(e=>({...e,id:uid(),age:plan.age,teamId:plan.teamId}))];
     }
     return club;
   }
@@ -111,37 +163,38 @@ const Season=(()=>{
   const modes={month:"Месяц",year:"Весь год",calendar:"Календарь соревнований"};
   const monthButton=(i,label)=>`<button data-month="${i}" aria-pressed="${mode==="month" && month===i}">${label}</button>`;
 
-  function matrix(months,map,preview){
+  function matrix(months,map,preview,visible){
     const year=mode==="year";
     function cell(i,j,k){
       const text=Themes.grouped(months[i].weeks[j],map)[k];
-      const label=MON[i]+", неделя "+(j+1)+", "+Themes.kinds[k];
+      const label=MON[i%12]+", неделя "+(j+1)+", "+Themes.kinds[k];
       return `<td>${preview?es(text)||"—":`<button data-slot="${i}" data-week="${j}" data-kind="${k}"
         aria-label="${label} · ${es(text)||"Выбрать темы"}">${es(text)||"+ Тема"}</button>`}</td>`;
     }
     const rows=j=>kinds.map((k,n)=>`<tr class="season-${k}">
       ${year && !n?`<th rowspan="5" scope="rowgroup">${j+1}</th>`:""}
       <th scope="row">${Themes.kinds[k]}</th>
-      ${(year?MON.map((_,i)=>cell(i,j,k)):numbers.map(w=>cell(month,w,k))).join("")}</tr>`).join("");
+      ${(year?visible.map(({i})=>cell(i,j,k)):numbers.map(w=>cell(month,w,k))).join("")}</tr>`).join("");
     const tabs=numbers.map(j=>`<button data-focus-week="${j}" aria-pressed="${focusWeek===j}">Нед. ${j+1}</button>`).join("");
     return `${year?"":'<div class="season-tabs season-weeks">'+tabs+'</div>'}
       <div class="season-scroll ${year?"season-year":"week-"+focusWeek}" tabindex="0">
       <table><thead><tr>${year?"<th>Нед.</th>":""}<th>Вид подготовки</th>
-      ${(year?MON.map((m,i)=>"<th>"+monthButton(i,m)+"</th>"):numbers.map(w=>"<th>Неделя "+(w+1)+"</th>")).join("")}
+      ${(year?visible.map(({label,i})=>"<th>"+monthButton(i,label)+"</th>"):numbers.map(w=>"<th>Неделя "+(w+1)+"</th>")).join("")}
       </tr></thead>${(year?numbers:[0]).map(j=>"<tbody>"+rows(j)+"</tbody>").join("")}</table></div>`;
   }
   function eventClass(e){
     if(!Calendar.isMatch(e))return "other";
     return e.subject==="Товарищеский" || e.type==="game"?"friendly":"match";
   }
-  function calendar(year,months,events){
+  function calendar(visible,months,events,scope){
     return `<div class="season-key"><span class="match">Официальный матч / турнир</span>
       <span class="friendly">Товарищеский матч / игра</span><span class="other">Другие события</span></div>
-      <div class="season-calendar">${MON.map((name,i)=>{
-        const date=year+"-"+pad(i+1)+"-01",offset=WD.indexOf(microWeekday(date));
-        const count=new Date(year,i+1,0).getDate();
+      <div class="season-calendar">${visible.map(({label:name,i,m,y:year})=>{
+        const date=year+"-"+pad(m+1)+"-01",offset=WD.indexOf(microWeekday(date));
+        const count=new Date(year,m+1,0).getDate();
         const active=events[i].filter(e=>e.eventStatus!=="cancel");
         const days=Array.from({length:count},(_,d)=>{
+          if(!includes(scope,date.slice(0,8)+pad(d+1)))return `<span aria-hidden="true" ${d?"":'style="grid-column:'+(offset+1)+'"'}></span>`;
           const rows=active.filter(e=>Number(e.date.slice(-2))===d+1);
           const cls=rows.map(eventClass);
           return `<span class="${cls.includes("match")?"match":cls.includes("friendly")?"friendly":cls[0]||""}"
@@ -166,13 +219,15 @@ const Season=(()=>{
     const plan=S.annual.find(p=>p.id===id);
     const preview=!plan && id==="template";
     if(!preview && !plan)return Planning.annual();
-    if(current!==id){current=id;mode="month";month=0;focusWeek=0}
-    const data=preview?template():{months:plan.months || empty(),items:S.club.themes};
-    const year=preview?2026:plan.year;
-    const records=preview?fixtures():Calendar.records().filter(e=>fits(e,plan.age) && e.date.startsWith(year+"-"));
-    const events=MON.map((_,i)=>records.filter(e=>ym(e.date).m===i));
+    const scope=preview?{year:2026}:plan,visible=slots(scope);
+    if(current!==id){current=id;mode="month";month=visible[0].i;focusWeek=0}
+    const active=visible.find(v=>v.i===month) || visible[0];
+    month=active.i;
+    const data=preview?template():{months:grid(plan),items:S.club.themes};
+    const records=preview?fixtures():Calendar.records().filter(e=>belongs(plan,e) && includes(plan,e.date));
+    const events=Object.fromEntries(visible.map(v=>[v.i,records.filter(e=>e.date.startsWith(v.key+"-"))]));
     const selected=data.months[month];
-    const title=preview?"Шаблон подготовки · 2026":year+" · "+es(plan.age)+(plan.name?" · "+es(plan.name):"");
+    const title=preview?"Шаблон подготовки · 2026":es(caption(plan))+(plan.name?" · "+es(plan.name):"");
     const monthly=mode==="month";
     return `<section id="season">
       <div class="season-line"><a class="btn sm gh" href="#annual">${ic("lf","i s")}Годовые планы</a>
@@ -180,20 +235,20 @@ const Season=(()=>{
         '<button class="btn sm" data-a="annualEdit" data-id="'+id+'">'+ic("edit","i s")+'Параметры года</button>'}</div>
       <div class="vh"><div><h2>${title}</h2><div class="sub">${preview?"Предпросмотр. Выберите год и возраст при создании плана.":es(plan.goals)}</div></div>
         <div class="season-tabs">${Object.entries(modes).map(([k,v])=>`<button data-mode="${k}" aria-pressed="${mode===k}">${v}</button>`).join("")}</div></div>
-      ${monthly?`<nav class="season-months">${MON.map((m,i)=>monthButton(i,m)).join("")}</nav>
-        <div class="season-line"><strong>${MON[month]} ${year} ${selected.period?" · "+es(selected.period):""}</strong>
+      ${monthly?`<nav class="season-months">${visible.map(({label,i})=>monthButton(i,label)).join("")}</nav>
+        <div class="season-line"><strong>${MON[active.m]} ${active.y} ${selected.period?" · "+es(selected.period):""}</strong>
         ${preview?"":'<button class="btn sm" data-season="goals">'+ic("edit","i s")+'Период и цели месяца</button>'}</div>
         ${selected.goals?'<div class="season-goals">'+es(selected.goals)+'</div>':""}`:""}
-      ${mode==="calendar"?calendar(year,data.months,events):
-        matrix(data.months,Themes.index(data.items),preview)}
+      ${mode==="calendar"?calendar(visible,data.months,events,scope):
+        matrix(data.months,Themes.index(data.items),preview,visible)}
       ${mode!=="calendar" && !preview?'<small>Нажмите на ячейку, чтобы выбрать темы недели. Учебные недели не меняют даты микроциклов.</small>':""}
       ${monthly?schedule(events[month],preview):""}
     </section>`;
   }
   function goals(plan){
-    const source=S,i=month,months=cl(plan.months || empty()),m=months[i];
+    const source=S,i=month,months=cl(grid(plan)),m=months[i];
     const periods=new Set(["",...S.club.periods,"Межсезонье",m.period]);
-    modal(`<form id="monthForm"><h3>${MON[i]} · ${plan.year}</h3>
+    modal(`<form id="monthForm"><h3>${slots(plan).find(v=>v.i===i).label}</h3>
       <label class="f">Период<select class="in" name="period">${[...periods].map(p=>
         `<option value="${es(p)}" ${p===m.period?"selected":""}>${es(p)||"Не указан"}</option>`).join("")}</select></label>
       <label class="f">Цели месяца<textarea rows="4" name="goals" class="in">${es(m.goals)}</textarea></label>
@@ -228,13 +283,16 @@ const Season=(()=>{
     const plan=S.annual.find(p=>p.id===rt().id);
     if(!plan)return;
     if(season==="goals")return goals(plan);
-    if(season==="add")return Calendar.edit(null,plan.year+"-"+pad(month+1)+"-01",plan.age);
+    if(season==="add"){
+      const day=slots(plan).find(v=>v.i===month).key+"-01";
+      return Calendar.edit(null,day<start(plan)?start(plan):day,plan.age,plan.teamId);
+    }
     if(slot!==undefined){
       focusWeek=Number(week);
-      const months=cl(plan.months || empty());
+      const months=cl(grid(plan));
       TopicUI.open("annual",plan.id,kind,null,{months,record:months[slot].weeks[week],
-        title:MON[slot]+" · Неделя "+(+week+1)});
+        title:MON[slot%12]+" · Неделя "+(+week+1)});
     }
   });
-  return {view,options,bindOptions,populate,weeks};
+  return {fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks};
 })();

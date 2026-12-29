@@ -10,7 +10,7 @@ var Planning=(()=>{
       '<a class="pn season-sample" href="#annual/template">'+ic("calendar","i l")+
       '<span><b>Шаблон годового плана · 2026</b><small>11 месяцев подготовки · 4 недели в месяце · 5 видов подготовки</small></span>'+
       '<strong>Посмотреть '+ic("chevron","i s")+'</strong></a>'+(plans.length?'<div class="g annual-list">'+plans.map(p=>
-        '<article class="pn"><div class="topic-head"><h3>'+p.year+' · '+es(p.age)+'</h3>'+
+        '<article class="pn"><div class="topic-head"><h3>'+es(Season.caption(p))+'</h3>'+
         '<div class="plan-actions"><button class="btn sm" data-a="annualEdit" data-id="'+p.id+'">'+
         ic("edit","i s")+'Редактировать</button>'+
         '<button class="ib dg" data-a="annualDel" data-id="'+p.id+'" aria-label="Удалить годовой план">'+
@@ -65,8 +65,9 @@ var Planning=(()=>{
         (micro?'<div class="f"><label for="planDays">Дней в микроцикле</label><input class="in" type="number" id="planDays" min="1" max="366" required value="'+plan.days.length+'"></div>':'')+
         '<div class="f"><label for="planTo">Дата окончания</label><input class="in" type="date" id="planTo" required max="9999-12-31" value="'+plan.to+'" '+(micro?'readonly':'')+'></div>'+
         (micro?'<div class="f"><label for="planWeek">Номер недели</label><input class="in" type="number" min="1" id="planWeek" required value="'+Number(plan.weekNo)+'"></div>':''):
-        '<div class="f"><label for="planYear">Год</label><input class="in" type="number" id="planYear" min="1000" max="9999" required value="'+plan.year+'"></div>')+
+        '<div class="f"><label for="planYear">Календарный год</label><input class="in" type="number" id="planYear" min="1000" max="9999" required value="'+plan.year+'"></div>')+
       '<div class="f"><label for="planAge">Возраст</label><select class="in" id="planAge">'+ageOptions(plan.age)+'</select></div></div>'+
+      (cycle?"":Season.fields(plan))+
       (micro?'':'<div class="f"><label for="planGoals">'+(meso?'Цели блока':'Цели на год')+'</label><textarea class="in" rows="3" id="planGoals">'+es(plan.goals)+'</textarea></div>')+
       (cycle?'<div id="cycleInfo" class="ms"></div><label id="shrink" hidden><input type="checkbox"> Убрать последние строки с их задачами и связями. Конспекты и события останутся в календаре.</label>':'')+
       (cycle?"":Season.options(plan,fromTemplate))+
@@ -119,24 +120,21 @@ var Planning=(()=>{
           redate(candidate);
         }else candidate.goals=$("#planGoals").value.trim();
       }else{
-        candidate.year=$("#planYear").valueAsNumber;
         candidate.goals=$("#planGoals").value.trim();
-        if(S.annual.some(p=>p.id!==candidate.id && p.year===candidate.year && p.age===candidate.age)){
-          error.textContent="План для этой возрастной группы на выбранный год уже есть. Его можно изменить в списке.";
-          return;
-        }
+        error.textContent=Season.configure(candidate) || "";
+        if(error.textContent)return;
       }
       candidate.themeIds=U.draft.themeIds;
       candidate.upd=Date.now();
       const records=editing?S[list].map(p=>p===original?candidate:p):[candidate,...S[list]];
       form.inert=true;
       const fill=!cycle && $("#useSeason")?.checked;
-      const club=fill?Season.populate(candidate):S.club;
+      const club=cycle?S.club:Season.withTeam(fill?Season.populate(candidate):S.club,candidate);
       const saved=await persistDraft({...S,club,[list]:records,updAll:candidate.upd});
       form.inert=false;
       if(source!==S)return;
       if(!saved){error.textContent="Не удалось сохранить план. Повторите попытку.";return}
-      if(fill)S.club=club;
+      if(!cycle)S.club=club;
       S[list]=records;
       S.updAll=candidate.upd;
       if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
@@ -155,7 +153,7 @@ var Planning=(()=>{
   function removePlan(id){
     const plan=S.annual.find(p=>p.id===id);
     if(!plan)return;
-    conf("Удалить годовой план?",plan.year+" · "+plan.age+". Темы и события общего календаря сохранятся.","Удалить",()=>{
+    conf("Удалить годовой план?",Season.caption(plan)+". Темы и события общего календаря сохранятся.","Удалить",()=>{
       const i=S.annual.indexOf(plan);
       if(i<0)return;
       S.annual.splice(i,1);

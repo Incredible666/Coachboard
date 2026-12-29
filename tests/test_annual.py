@@ -108,3 +108,52 @@ class Season(BrowserCase):
         self.reload()
         weeks = self.state()['annual'][0]['months'][0]['weeks']
         self.assertEqual(weeks[1]['themeIds'], weeks[0]['themeIds'] + ['strength'])
+
+    def test_two_teams_across_years(self):
+        p = self.page
+        p.evaluate("location.hash='annual'")
+        for team in ('Север', 'Юг'):
+            p.click('[data-a=annualAdd]')
+            p.fill('#planYear', '2026')
+            p.fill('#planTeam', team)
+            p.fill('#seasonFrom', '2026-12-15')
+            p.fill('#seasonTo', '2026-12-14')
+            p.click('#planForm [type=submit]')
+            self.assertIn('не раньше', p.inner_text('#planError'))
+            p.fill('#seasonTo', '2027-01-20')
+            p.click('#planForm [type=submit]')
+            p.wait_for_selector('#planForm', state='hidden')
+        south, north = self.state()['annual']
+        self.assertNotEqual(south['teamId'], north['teamId'])
+        p.locator('.annual-list article').filter(has_text='Север').locator('.open-season').click()
+        self.assertEqual(p.locator('.season-months button').count(), 2)
+        p.click('[data-season=add]')
+        self.assertEqual(p.input_value('#calForm [name=date]'), '2026-12-15')
+        p.fill('#calForm [name=date]', '2027-01-20')
+        p.fill('#calForm [name=eventTitle]', 'Кубок')
+        p.click('#calForm [type=submit]')
+        p.wait_for_selector('#calForm', state='hidden')
+        p.evaluate('''() => {
+            const event=S.club.schedule.at(-1);
+            for (const date of ['2026-12-14','2027-01-21'])
+                S.club.schedule.push({...event,id:uid(),date,eventTitle:'Вне сезона'});
+        }''')
+        p.click('[data-mode=calendar]')
+        self.assertEqual(p.locator('.season-calendar .match').count(), 1)
+        p.click('[data-month="0"]')
+        self.assertNotIn('Вне сезона', p.inner_text('.season-events'))
+        self.assertIn('Кубок', p.inner_text('.season-events'))
+        p.click('[data-a=annualEdit]')
+        p.fill('#planName', 'Зима')
+        p.click('#planForm [type=submit]')
+        p.wait_for_selector('#planForm', state='hidden')
+        self.reload()
+        saved = self.state()['annual'][1]
+        for key in ('teamId', 'seasonId'):
+            self.assertTrue(saved[key])
+            self.assertEqual(saved[key], north[key])
+        self.assertTrue(p.evaluate('!!normState(cl(fullBackup()))'))
+        p.evaluate("location.hash='annual'")
+        p.locator('.annual-list article').filter(has_text='Юг').locator('.open-season').click()
+        p.click('[data-month="0"]')
+        self.assertNotIn('Кубок', p.inner_text('.season-events'))
