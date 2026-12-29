@@ -145,9 +145,9 @@ var TopicUI=(()=>{
       (flank?arrow(40)+arrow(140):arrow(90))+'</svg>';
   }
 
-  function open(list,id,initialKind,context){
+  function open(list,id,initialKind,context,slot){
     const source=S,manage=list==="catalog";
-    const target=manage?null:context?context.edit:list==="draft"?U.draft:S[list].find(r=>r.id===id);
+    const target=manage?null:slot?slot.record:context?context.edit:list==="draft"?U.draft:S[list].find(r=>r.id===id);
     let items=(context?.edit.items || S.club.themes).slice();
     const map=Themes.index(items);
     let changed=false,preview=[];
@@ -184,7 +184,7 @@ var TopicUI=(()=>{
     function trail(t){
       return Themes.path(t,map).map(n=>n.name).join(" › ");
     }
-    dialog.innerHTML='<div class="topic-head"><h2 id="topicTitle">'+panelTitle(list)+'</h2>'+
+    dialog.innerHTML='<div class="topic-head"><h2 id="topicTitle">'+(slot?.title || panelTitle(list))+'</h2>'+
       '<button class="ib" data-cmd="cancel" aria-label="Закрыть">'+ic("x")+'</button></div>'+
       '<div class="topic-search"><div class="sr">'+ic("search")+
       '<input class="in" type="search" id="topicSearch" placeholder="Поиск по всем темам" aria-label="Поиск по всем темам"></div>'+
@@ -266,7 +266,7 @@ var TopicUI=(()=>{
         for(const child of children.get(node.id) || [])collect(child);
       }
       roots.forEach(collect);
-      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.annual];
+      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.annual,...S.annual.flatMap(Season.weeks)];
       const used=new Set();
       for(const record of records)for(const topic of Themes.selected(record,map)){
         if(ids.has(topic.id))for(const parent of Themes.path(topic,map))used.add(parent.id);
@@ -476,11 +476,13 @@ var TopicUI=(()=>{
           context.draw();
           return;
         }
-        const changes=target && list!=="draft"?{...selection,upd:Date.now()}:null;
+        const owner=slot?S.annual.find(p=>p.id===id):target;
+        if(slot)Object.assign(slot.record,selection);
+        const changes=target && list!=="draft"?{...(slot?{months:slot.months}:selection),upd:Date.now()}:null;
         if(changed || changes || fresh.length || JSON.stringify(set.favoriteTopics)!==JSON.stringify(settings.favoriteTopics || [])){
           // Окно закрывается только после записи. При ошибке черновик доступен для повтора.
           const next={...S,set,club:{...S.club,themes:items}};
-          if(changes)next[list]=S[list].map(record=>record===target?{...record,...changes}:record);
+          if(changes)next[list]=S[list].map(record=>record===owner?{...record,...changes}:record);
           if(typeof CB_CLOUD!=="undefined" && CB_CLOUD.cfg().bin)next.updAll=Date.now();
           dialog.inert=true;
           const ok=await persistDraft(next);
@@ -492,7 +494,7 @@ var TopicUI=(()=>{
           if(source!==S){$("#topicChosen").textContent="Данные обновились. Откройте справочник снова.";return}
           S.club.themes=items;
           S.set=set;
-          if(changes)Object.assign(target,changes);
+          if(changes)Object.assign(owner,changes);
           if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
           fst();
         }

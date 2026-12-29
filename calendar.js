@@ -217,7 +217,7 @@ const Calendar=(()=>{
     render(1);
   });
   document.addEventListener("click",ev=>{
-    const el=ev.target.closest("#schedule [data-cal],#schedule [data-event],.micro-events [data-event]");
+    const el=ev.target.closest("#schedule [data-cal],#schedule [data-event],.micro-events [data-event],.season-events [data-event]");
     if(!el)return;
     const {cal,value,event}=el.dataset;
     const day=el.closest("[data-day]")?.dataset.day;
@@ -272,5 +272,5 @@ const Calendar=(()=>{
       }).join("")+'</td>'
     ).join("")+'</tr>';
   }
-  return {view,valid,validDoc,microRow,week,isMatch,types,statuses,edit,name,records};
+  return {view,valid,validDoc,microRow,week,isMatch,types,statuses,edit,name,records,key};
 })();

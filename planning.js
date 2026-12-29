@@ -5,9 +5,11 @@ var Planning=(()=>{
   function annual(){
     const plans=S.annual.slice().sort((a,b)=>b.year-a.year || a.age.localeCompare(b.age,"ru",{numeric:true}));
     return '<div class="vh"><div><div class="ab"></div><h2>Годовые планы</h2>'+
-      '<div class="sub">Цели и темы подготовки по годам и возрастным группам</div></div>'+
+      '<div class="sub">Подготовка по неделям, цели месяцев и календарь соревнований</div></div>'+
       '<button class="btn p" data-a="annualAdd">'+ic("plus","i s")+'Новый годовой план</button></div>'+
-      sect("annual")+(plans.length?'<div class="g annual-list">'+plans.map(p=>
+      '<a class="pn season-sample" href="#annual/template">'+ic("calendar","i l")+
+      '<span><b>Шаблон годового плана · 2026</b><small>11 месяцев подготовки · 4 недели в месяце · 5 видов подготовки</small></span>'+
+      '<strong>Посмотреть '+ic("chevron","i s")+'</strong></a>'+(plans.length?'<div class="g annual-list">'+plans.map(p=>
         '<article class="pn"><div class="topic-head"><h3>'+p.year+' · '+es(p.age)+'</h3>'+
         '<div class="plan-actions"><button class="btn sm" data-a="annualEdit" data-id="'+p.id+'">'+
         ic("edit","i s")+'Редактировать</button>'+
@@ -15,9 +17,10 @@ var Planning=(()=>{
         ic("trash","i s")+'</button></div></div>'+
         (p.name?'<h4 class="plan-name">'+es(p.name)+'</h4>':"")+
         (p.goals?'<p class="plan-goals">'+es(p.goals)+'</p>':"")+
+        '<a class="btn sm p open-season" href="#annual/'+p.id+'">Открыть план '+ic("chevron","i s")+'</a>'+
         TopicUI.panel("annual",p)+'</article>').join("")+'</div>':
         '<div class="empty">'+ic("calendar","i x")+'<b>Годовых планов пока нет</b>'+
-        'Нажмите «Новый годовой план», чтобы выбрать год, возраст и темы.</div>');
+        'Нажмите «Новый годовой план», чтобы выбрать год, возраст и темы.</div>')+sect("annual");
   }
 
   function ageOptions(current){
@@ -26,12 +29,12 @@ var Planning=(()=>{
     return [...ages].map(age=>'<option'+(age===current?' selected':'')+'>'+es(age)+'</option>').join("");
   }
 
-  function edit(list,id,copy=false){
+  function edit(list,id,copy=false,fromTemplate=false){
     const source=S, micro=list==="micro", meso=list==="meso", cycle=micro||meso;
     const original=id && S[list].find(p=>p.id===id);
     if(id && !original)return;
     const plan=original?cl(original):micro?newMicro():meso?newMeso():{
-      id:uid(),year:new Date().getFullYear(),name:"",goals:"",themeIds:[],
+      id:uid(),year:fromTemplate?2026:new Date().getFullYear(),name:"",goals:"",themeIds:[],
       age:S.club.ages.includes("U12")?"U12":S.club.ages[0]||"Все возрасты"
     };
     if(copy){
@@ -66,11 +69,13 @@ var Planning=(()=>{
       '<div class="f"><label for="planAge">Возраст</label><select class="in" id="planAge">'+ageOptions(plan.age)+'</select></div></div>'+
       (micro?'':'<div class="f"><label for="planGoals">'+(meso?'Цели блока':'Цели на год')+'</label><textarea class="in" rows="3" id="planGoals">'+es(plan.goals)+'</textarea></div>')+
       (cycle?'<div id="cycleInfo" class="ms"></div><label id="shrink" hidden><input type="checkbox"> Убрать последние строки с их задачами и связями. Конспекты и события останутся в календаре.</label>':'')+
+      (cycle?"":Season.options(plan,fromTemplate))+
       '<div id="draftThemes">'+TopicUI.panel("draft",U.draft)+'</div>'+
       '<p id="planError" role="alert"></p><div class="ma">'+
       '<button type="button" class="btn gh" data-a="mclose">Отмена</button>'+
       '<button type="submit" class="btn p">'+ic("check","i s")+submit+'</button></div></form>');
     const form=$("#planForm"),error=$("#planError");
+    if(!cycle)Season.bindOptions();
     let count;
     if(cycle){
       const start=$("#planFrom"),end=$("#planTo"),days=$("#planDays"),confirm=$("#shrink input");
@@ -125,10 +130,13 @@ var Planning=(()=>{
       candidate.upd=Date.now();
       const records=editing?S[list].map(p=>p===original?candidate:p):[candidate,...S[list]];
       form.inert=true;
-      const saved=await persistDraft({...S,[list]:records,updAll:candidate.upd});
+      const fill=!cycle && $("#useSeason")?.checked;
+      const club=fill?Season.populate(candidate):S.club;
+      const saved=await persistDraft({...S,club,[list]:records,updAll:candidate.upd});
       form.inert=false;
       if(source!==S)return;
       if(!saved){error.textContent="Не удалось сохранить план. Повторите попытку.";return}
+      if(fill)S.club=club;
       S[list]=records;
       S.updAll=candidate.upd;
       if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
@@ -138,7 +146,8 @@ var Planning=(()=>{
         const target=(micro?"#miedit/":"#meedit/")+candidate.id;
         if(location.hash===target)render(1);
         else location.hash=target;
-      }else render(1);
+      }else if((fill || fromTemplate) && rt().id!==candidate.id)location.hash="annual/"+candidate.id;
+      else render(1);
       toast(editing?"План обновлён":micro?"Микроцикл создан":meso?"Мезоцикл создан":"Годовой план создан");
     };
   }
@@ -146,7 +155,7 @@ var Planning=(()=>{
   function removePlan(id){
     const plan=S.annual.find(p=>p.id===id);
     if(!plan)return;
-    conf("Удалить годовой план?",plan.year+" · "+plan.age+". Темы в справочнике сохранятся.","Удалить",()=>{
+    conf("Удалить годовой план?",plan.year+" · "+plan.age+". Темы и события общего календаря сохранятся.","Удалить",()=>{
       const i=S.annual.indexOf(plan);
       if(i<0)return;
       S.annual.splice(i,1);

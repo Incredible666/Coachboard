@@ -243,7 +243,10 @@ var Themes=(()=>{
     }
     if(state.annual===undefined)state.annual=[];
     if(!validCollection(state.annual,a=>Number.isInteger(a.year) && typeof a.age==="string" &&
-      [a.name,a.goals].every(value=>value===undefined || typeof value==="string")))return false;
+      [a.name,a.goals].every(value=>value===undefined || typeof value==="string") &&
+      (a.months===undefined || (Array.isArray(a.months) && a.months.length===12 &&
+        a.months.every(m=>isRecord(m) && typeof m.goals==="string" && typeof m.period==="string" &&
+          Array.isArray(m.weeks) && m.weeks.length===4 && m.weeks.every(w=>isRecord(w) && references(w,map)))))))return false;
     return [...state.micro,...state.meso,...state.annual].every(m=>references(m,map));
   }
   function usedThemes(records){

@@ -913,3 +913,79 @@ body:has(#priorities[open]){overflow:hidden}
  .game-body [data-result]{width:96px}
  .mcw .mc-t .mc-lab{position:static}
 }
+
+/* Годовая сетка и календарь соревнований */
+.season-sample,.season-line,.season-months,.season-tabs,.season-options label:not([hidden]),
+.season-events,.season-key{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.season-sample{margin:18px 0;gap:14px}
+.season-sample>span{flex:1 1 210px}
+.season-sample:hover{border-color:var(--li)}
+.season-sample strong,.season-sample>.i{color:var(--li);display:flex;align-items:center;gap:6px}
+.season-sample small,.season-options small,#season small{display:block;color:var(--mu);font-size:13px}
+.season-options{display:grid;gap:6px;font-size:14px}
+.season-options input{flex:none}
+.open-season{margin-top:14px}
+#season{display:grid;gap:15px;grid-template-columns:minmax(0,1fr)}
+#season .vh{align-items:center;overflow-wrap:anywhere}
+#season .sub,.season-goals{white-space:pre-wrap;overflow-wrap:anywhere}
+.season-line{justify-content:space-between}
+.season-tabs,.season-months{background:var(--sf);border:1px solid var(--ln);border-radius:14px;gap:4px;padding:4px}
+.season-tabs button,.season-months button{flex:1 0 auto;font-size:13px;font-weight:650;padding:9px 10px;border-radius:10px;color:var(--mu)}
+.season-months{display:grid;grid-template-columns:repeat(12,1fr)}
+.season-tabs button:hover,.season-months button:hover{color:var(--ch)}
+#season [aria-pressed=true]{color:var(--li);background:var(--s3)}
+.season-scroll{overflow:auto;max-height:70vh;border:1px solid var(--ln);border-radius:14px;isolation:isolate}
+.season-scroll table{border-collapse:separate;border-spacing:0;background:var(--sf);width:100%;min-width:830px;table-layout:fixed;font-size:14px;text-align:left}
+.season-scroll th,.season-scroll td{padding:12px;border-right:1px solid var(--ln);border-bottom:1px solid var(--ln);overflow-wrap:anywhere}
+.season-scroll th{width:160px;background:var(--s2);position:sticky;left:0;z-index:1;font-size:13px}
+.season-scroll thead th{width:auto;position:sticky;top:0;left:auto;background:var(--s3);color:var(--ch);z-index:2}
+.season-scroll thead th:first-child{width:160px;left:0;z-index:3}
+.season-scroll td:has(button){padding:0;position:relative}
+.season-scroll td button{width:100%;padding:12px;text-align:left;min-height:48px}
+.season-scroll td button:after{content:"";position:absolute;inset:0}
+.season-scroll td:has(button):hover,.season-scroll td:focus-within{color:var(--li);background:var(--s3)}
+.season-scroll tbody th[scope=row]{border-left:4px solid var(--accent)}
+.season-tactical{--accent:var(--te)}
+.season-technical{--accent:var(--sk)}
+.season-physical{--accent:var(--am)}
+.season-mental{--accent:var(--mg)}
+.season-theory{--accent:var(--mu)}
+.season-year table{min-width:2440px;font-size:13px}
+.season-year thead button{color:var(--li);width:100%;text-align:left}
+.season-year tbody+tbody tr:first-child>*{border-top:2px solid var(--l2)}
+.season-year th[scope=row],.season-year thead th:nth-child(2){left:54px;width:160px}
+.season-year thead th:nth-child(2){z-index:3}
+.season-year th[rowspan],.season-year thead th:first-child{width:54px;text-align:center;padding:5px}
+.season-year th[rowspan]{font-size:20px;color:var(--li)}
+.season-events .season-line{width:100%}
+.season-events :is(span,button[data-event]),.season-key span{font-size:13px;padding:7px 10px;background:var(--b2);border-left:3px solid var(--accent);border-radius:5px;overflow-wrap:anywhere}
+.season-events button[data-event]:hover{color:var(--li)}
+#season .match{--accent:var(--sk)}
+#season .friendly{--accent:var(--am)}
+#season .other{--accent:var(--te)}
+.season-calendar{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
+.season-calendar article>button{display:flex;align-items:center;gap:4px;font-weight:700;color:var(--li)}
+.season-calendar article>div{display:grid;grid-template-columns:repeat(7,1fr);margin-top:10px;gap:3px;text-align:center;font-size:13px}
+.season-calendar b{color:var(--mu)}
+.season-calendar article span{border-radius:6px;padding:4px}
+.season-calendar span[class]:not([class=""]){background:var(--accent);color:#08150f;font-weight:750}
+#monthForm{display:grid;gap:10px}
+.season-weeks{display:none}
+@media(max-width:1100px){.season-months{grid-template-columns:repeat(6,1fr)}}
+@media(max-width:850px){.season-calendar{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){
+ .season-calendar{grid-template-columns:1fr}
+ .season-weeks{display:flex}
+ .season-weeks button{padding:7px 4px}
+ .season-scroll:not(.season-year) table{min-width:0}
+ .season-scroll.week-0 tr>:nth-child(n+2):not(:nth-child(2)),
+ .season-scroll.week-1 tr>:nth-child(n+2):not(:nth-child(3)),
+ .season-scroll.week-2 tr>:nth-child(n+2):not(:nth-child(4)),
+ .season-scroll.week-3 tr>:nth-child(n+2):not(:nth-child(5)){display:none}
+ .season-months{grid-template-columns:repeat(3,1fr)}
+ .season-months button{padding:7px 4px}
+ .season-scroll th,.season-scroll td,.season-scroll td button{padding:8px;font-size:12px}
+ .season-scroll th,.season-scroll thead th:first-child,.season-year thead th:nth-child(2),.season-year th[scope=row]{width:136px}
+ .season-year th[rowspan],.season-year thead th:first-child{width:39px}
+ .season-year th[scope=row],.season-year thead th:nth-child(2){left:39px}
+}

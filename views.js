@@ -208,6 +208,7 @@ return '<div style="display:flex;flex-direction:column;align-items:center;gap:4p
 /* ---------- РОУТЕР-РЕНДЕР ---------- */
 function render(keep){var y=scrollY,r=rt(),v=$("#app"),d,m,pw=document.querySelector(".mcw");
 if(pw)U.sl=pw.scrollLeft;
+var oldGrid=keep && v.querySelector(".season-scroll"),gridX=oldGrid?.scrollLeft,gridY=oldGrid?.scrollTop;
 var nav=r.p=="doc"?"docs":r.p=="miedit"?"micro":r.p=="meedit"?"meso":r.p;
 $$("#nav a").forEach(function(a){a.classList.toggle("on",a.dataset.n==nav)});
 if(r.p=="docs")v.innerHTML=vDocs();
@@ -216,7 +217,7 @@ else if(r.p=="matches")v.innerHTML=Matches.view(r.id);
 else if(r.p=="club")v.innerHTML=vClub();
 else if(r.p=="lib")v.innerHTML=vLib();
 else if(r.p=="set")v.innerHTML=vSet();
-else if(r.p=="annual")v.innerHTML=Planning.annual();
+else if(r.p=="annual")v.innerHTML=r.id?Season.view(r.id):Planning.annual();
 else if(r.p=="micro")v.innerHTML=vMicro();
 else if(r.p=="meso")v.innerHTML=vMeso();
 else if(r.p=="miedit"){m=S.micro.filter(function(x){return x.id==r.id})[0];if(!m){location.hash="#micro";return}v.innerHTML=vMicroEdit(m)}
@@ -229,6 +230,7 @@ v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+
 TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>";
 bindSheetZoom(v.querySelector(".pw"),view)}
 else{location.hash="#docs";return}
+if(oldGrid && v.querySelector(".season-scroll"))v.querySelector(".season-scroll").scrollTo(gridX,gridY);
 fst();scrollTo(0,keep?y:0);
 var n=document.querySelector(".mcw");if(n&&U.sl)n.scrollLeft=U.sl}
 addEventListener("hashchange",function(){if(S)render()});
