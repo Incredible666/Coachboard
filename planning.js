@@ -125,7 +125,7 @@ var Planning=(()=>{
       candidate.upd=Date.now();
       const records=editing?S[list].map(p=>p===original?candidate:p):[candidate,...S[list]];
       form.inert=true;
-      const saved=await persistNow({...S,[list]:records,updAll:candidate.upd});
+      const saved=await persistDraft({...S,[list]:records,updAll:candidate.upd});
       form.inert=false;
       if(source!==S)return;
       if(!saved){error.textContent="Не удалось сохранить план. Повторите попытку.";return}

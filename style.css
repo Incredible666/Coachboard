@@ -152,8 +152,11 @@ input[type=date].in{color-scheme:dark}
 .pw,.mcw{overflow-x:auto;padding-bottom:10px}
 
 /* ---------- МОДАЛКИ И ТОСТЫ ---------- */
+body:has(.mb){overflow:hidden}
 .mb{position:fixed;inset:0;z-index:90;background:rgba(3,9,6,.68);backdrop-filter:blur(6px);display:grid;place-items:center;padding:16px;animation:fa .16s both;overflow-y:auto}
-.mo{width:100%;max-width:600px;background:linear-gradient(165deg,var(--sf),var(--s2));border:1px solid var(--l2);border-radius:20px;padding:22px;box-shadow:var(--sh);animation:po .22s both;max-height:calc(100vh - 32px);overflow-y:auto}
+.mo>.modal-cross{position:absolute;right:14px;top:14px}
+.mo:has(.modal-cross) h3:first-child{padding-right:36px}
+.mo{position:relative;width:100%;max-width:600px;background:linear-gradient(165deg,var(--sf),var(--s2));border:1px solid var(--l2);border-radius:20px;padding:22px;box-shadow:var(--sh);animation:po .22s both;max-height:calc(100dvh - 32px);overflow-y:auto}
 .mo.w{max-width:880px}
 .mo h3{font-family:var(--fd);font-size:19px;text-transform:uppercase;margin-bottom:4px}
 .mo .ms{color:var(--mu);font-size:12.5px;margin-bottom:14px}
@@ -432,7 +435,18 @@ body:has(#themePicker[open]){overflow:hidden}
 #topicControls{display:grid;gap:14px}
 .topic-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #topicControls label{font-size:12px;color:var(--mu);font-weight:650}
-#topicControls label select,#topicControls label input{margin-top:4px;font-weight:400}
+.topic-field{min-width:0}
+.topic-field>div{display:flex;align-items:center;gap:5px;margin-top:4px}
+.topic-field .ib{flex:none}
+.topic-field .in{flex:1}
+#topicEdit{margin:auto;border:1px solid var(--l2);border-radius:18px;background:var(--sf);color:var(--ch);
+  box-shadow:var(--sh);width:min(460px,94vw);max-height:92dvh;padding:20px;overflow-wrap:anywhere}
+#topicEdit::backdrop{background:rgba(3,9,6,.72)}
+#topicEdit label{font-size:13px;color:var(--mu);min-width:0}
+#topicEdit .in{margin-top:5px;min-width:0;text-overflow:ellipsis}
+#topicEdit .ma{margin-top:4px}
+#topicEdit .topic-error:empty{display:none}
+#topicCreate>*{min-width:0}
 #topicCreate{display:grid;gap:12px}
 #topicCreate strong{color:var(--li)}
 .topic-error{font-size:13px;color:var(--re)}
@@ -493,7 +507,28 @@ body:has(#themePicker[open]){overflow:hidden}
   #topicChosen{max-height:58px}
 }
 .topic-pitch{display:block;width:100%;height:158px;flex-shrink:0;background:#0e281e;border-radius:12px}
-#themePicker:has(#topicCreate) .topic-actions,#themePicker:has(#topicCreate) #topicChosen{display:none}
+@media(max-width:500px){
+  .topic-fields{grid-template-columns:1fr}
+  .topic-row label{min-width:0}
+  .topic-row .topic-folder>.i{display:none}
+  #topicControls .topic-head{flex-wrap:wrap}
+}
+@media(max-height:500px){
+  #themePicker[open]{overflow:auto;padding:10px;gap:6px}
+  #themePicker .topic-body{min-height:175px}
+  #topicChosen{flex:none;padding-top:4px;max-height:48px}
+  #topicControls{gap:4px}
+  .topic-fields{gap:4px}
+  .topic-field .in{padding:6px}
+  #topicResults{margin-top:5px}
+}
+@media(min-width:730px) and (max-height:500px){
+  #themePicker[open]{display:grid;grid-template-rows:auto minmax(175px,1fr) auto auto}
+  #themePicker>.topic-head{grid-area:1/1}
+  #themePicker>.topic-search{grid-area:1/1;margin:0 45px 0 34%}
+  #themePicker h2{font-size:16px;max-width:33%}
+  #themePicker .sr{min-width:0}
+}
 @media(min-width:681px){#topicResults:has(.topic-pitch){flex:1}}
 @media(max-width:680px){
   nav a{padding:8px 5px}

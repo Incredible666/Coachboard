@@ -93,13 +93,36 @@ var Themes=(()=>{
   const clean=s=>s.trim().replace(/\s+/g," ");
   const fold=s=>clean(s).toLowerCase().replace(/ё/g,"е").replace(/[-−–]/g,"-").replace(/m(?=[+-])/g,"м");
   const same=(a,b)=>a.kind===b.kind && a.parentId===b.parentId && fold(a.name)===fold(b.name);
+  // Списки конструктора общие для раздела. Храним только выбранные сочетания,
+  // чтобы при добавлении одного направления не размножать весь справочник.
+  const fieldNames={action:"Действие",zone:"Зона",side:"Направление",speed:"Темп атаки"};
+  const fieldKeys=parent=>["attack","defence"].includes(parent)?Object.keys(fieldNames):
+    ["ao","oa"].includes(parent)?["action","zone"]:[];
+  const finishZone=(parent,action)=>parent==="attack" && action==="Завершение атаки"?zones[3]:
+    parent==="defence" && action==="Противодействие завершению"?zones[1]:null;
+  const detail=t=>t && (facets.get(t.id) || t.parts);
+  function variantName(parent,parts){
+    const {action,zone,side,speed}=parts;
+    if(!side)return (parent==="ao"?"А-О":"О-А")+" · "+action+" "+zone;
+    const tempo=speed===speeds.any?"":Object.values(speeds).includes(speed)?
+      " · "+speed.toLowerCase()+" атака":" · "+speed;
+    return action+" "+zone+" "+side+tempo;
+  }
+  const validPart=v=>typeof v==="string" && v.length>0 && v.length<=60 && clean(v)===v;
+  function validParts(t){
+    const keys=fieldKeys(t.parentId),p=t.parts;
+    if(!keys.length || !isRecord(p) || Object.keys(p).length!==keys.length ||
+      !keys.every(key=>validPart(p[key])))return false;
+    const zone=finishZone(t.parentId,p.action);
+    return !!t.ball && (!zone || p.zone===zone) && t.name===variantName(t.parentId,p);
+  }
   function path(t,map){
     const list=[t];
     while(t.parentId){t=map.get(t.parentId);list.unshift(t)}
     return list;
   }
   function caption(t,map){
-    if(facets.has(t.id) || !t.parentId)return t.name;
+    if(detail(t) || !t.parentId)return t.name;
     const chain=path(t,map);
     if(chain[0].id==="dribbling" || chain[0].id==="kicks")chain.shift();
     return chain.map((node,i)=>i && /^[а-яё]/.test(node.name)?" "+node.name:
@@ -120,8 +143,8 @@ var Themes=(()=>{
   }
   // В поле задачи хранится итоговая формулировка тренера. При смене темы
   // заменяем только подставленное название, сохраняя введённые уточнения.
-  function withTopics(doc,themeIds,map){
-    const before=grouped(doc,map),after=grouped({themeIds},map);
+  function withTopics(doc,themeIds,map,original=map){
+    const before=grouped(doc,original),after=grouped({themeIds},map);
     const prepTasks={...doc.prepTasks};
     for(const k of Object.keys(kinds)){
       if(before[k]===after[k])continue;
@@ -160,13 +183,21 @@ var Themes=(()=>{
       if(!isRecord(raw) || !validId(raw.id) || remap.has(raw.id))return null;
       if(builtin.has(raw.id))continue;
       if(!Object.hasOwn(kinds,raw.kind) || typeof raw.name!=="string" ||
-        !clean(raw.name) || raw.name.length>160)return null;
+        !clean(raw.name) || raw.name.length>(raw.parts?280:160))return null;
       const parentId=remap.get(raw.parentId) || raw.parentId;
       const parent=map.get(parentId);
-      if(parentId!==null && (!parent || parent.kind!==raw.kind || facets.has(parentId)))return null;
+      if(parentId!==null && (!parent || parent.kind!==raw.kind))return null;
       const t={id:raw.id,kind:raw.kind,name:clean(raw.name),parentId,ball:parent?.ball || raw.ball || ""};
       if(!["","М+","М-"].includes(t.ball))return null;
-      const duplicate=items.find(n=>same(n,t));
+      if(raw.parts!==undefined){
+        t.parts=raw.parts;
+        if(!validParts(t))return null;
+      }
+      if(raw.archived===true || parent?.archived)t.archived=true;
+      // Названия у ручной темы и собранного варианта могут совпасть.
+      const duplicate=items.find(n=>!n.archived && !t.archived && same(n,t) &&
+        (!detail(t) ? !detail(n) : detail(n) && n.ball===t.ball &&
+          fieldKeys(t.parentId).every(k=>detail(t)[k]===detail(n)[k])));
       if(duplicate && partial){remap.set(raw.id,duplicate.id);continue}
       if(duplicate)return null;
       if(map.has(t.id)){
@@ -200,6 +231,8 @@ var Themes=(()=>{
   function normalize(state){
     const items=merge(cl(base),state.club.themes===undefined?[]:state.club.themes,state.docs,false,state.ex);
     if(!items)return false;
+    if(state.set.topicOptions!==undefined && (!Array.isArray(state.set.topicOptions) ||
+      !state.set.topicOptions.every(o=>isRecord(o) && fieldKeys(o.parentId).includes(o.key) && validPart(o.value))))return false;
     state.club.themes=items;
     const map=index(items);
     for(const key of ["favoriteTopics","recentTopics"]){
@@ -225,7 +258,7 @@ var Themes=(()=>{
   function exportDocs(docs){
     return {format:"cb.docs",v:DATA_VERSION,docs,themes:usedThemes([...docs,...docs.flatMap(d=>d.cards)])};
   }
-  return {kinds,labels,facets,index,fold,clean,same,path,caption,searchText,selected,grouped,withTopics,taskLines,
+  return {kinds,labels,facets,fieldKeys,fieldNames,finishZone,detail,variantName,builtin,index,fold,clean,same,path,caption,searchText,selected,grouped,withTopics,taskLines,
     taskOrder,normalize,exportDocs,usedThemes,importLib:(extras,ex)=>merge(S.club.themes,extras,[],true,ex),
     importDocs:(extras,docs)=>merge(S.club.themes,extras,docs,true)};
 })();

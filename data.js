@@ -134,6 +134,16 @@ function save(){
   if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
   return persistNow(S);
 }
+// Снимок формы уже содержит последние правки. Отложенная запись старого S
+// во время транзакции могла перезаписать только что сохранённую форму.
+async function persistDraft(next){
+  const pending=U.tm;
+  clearTimeout(pending);
+  U.tm=null;
+  const ok=await persistNow(next);
+  if(!ok && pending && !U.tm)autos();
+  return ok;
+}
 // Полное восстановление применяется только после успешной записи.
 // Оставлять активными таймер и «Вернуть» от прежней базы нельзя.
 async function applySnapshot(state,openDocs){
@@ -166,9 +176,32 @@ e.innerHTML=ic(t=="err"?"alert":t=="info"?"info":"check")+'<div class="tx">'+es(
 b.appendChild(e);if(u)U.tc[id]=u;e._t=setTimeout(function(){tclose(id)},d)}
 function tclose(id){var e=$("#t"+id);if(e){clearTimeout(e._t);e.remove()}delete U.tc[id]}
 function undot(m,f){toast(m,"info",function(){f();save();render(1);toast("Восстановлено")})}
-function modal(h,w){$("#modal").innerHTML='<div class="mb" data-a="mbg"><div class="mo'+(w?" w":"")+'">'+h+"</div></div>"}
-function mclose(){$("#modal").innerHTML=""}
-function conf(t,x,y,f){U.cf=f;modal("<h3>"+es(t)+'</h3><p class="ms">'+es(x)+'</p><div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn dg" data-a="cfyes">'+es(y)+"</button></div>")}
+function modal(h,w){
+  for(const node of $$("body > header, #app, body > footer"))node.inert=true;
+  $("#modal").innerHTML='<div class="mb"><div role="dialog" aria-modal="true" class="mo'+(w?" w":"")+'">'+h+"</div></div>";
+  const box=$("#modal .mo");
+  if(!box.querySelector('[data-a=mclose][aria-label="Закрыть"]')){
+    box.insertAdjacentHTML("beforeend",'<button class="ib modal-cross" type="button" aria-label="Закрыть" data-a="mclose">'+ic("x")+'</button>');
+  }
+}
+function mclose(){
+  $("#modal").replaceChildren();
+  for(const node of $$("body > header, #app, body > footer"))node.inert=false;
+  U.cf=null;
+}
+function conf(t,x,y,f){
+  // Отмена подтверждения возвращает ту же форму вместе с вводом и обработчиками.
+  const previous=$("#modal").firstElementChild;
+  U.cf=f;
+  modal("<h3>"+es(t)+'</h3><p class="ms">'+es(x)+'</p><div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn dg" data-a="cfyes">'+es(y)+"</button></div>");
+  if(previous)for(const button of $$("#modal [data-a=mclose]")){
+    button.onclick=event=>{
+      event.stopPropagation();
+      U.cf=null;
+      $("#modal").replaceChildren(previous);
+    };
+  }
+}
 
 /* ---------- АВТОСОХРАНЕНИЕ ---------- */
 function autos(){

@@ -24,8 +24,7 @@ if(a=="cbcdone"){CB_CLOUD.actConnectDone();return}
 if(a=="cbpush"){CB_CLOUD.actPush();return}
 if(a=="cbpull"){CB_CLOUD.actPull();return}
 if(a=="cboff"){CB_CLOUD.actOff();return}}
-if(a=="mbg" && (ev.target!==el || $("#planForm")))return;
-if(a=="mclose" || a=="mbg"){mclose();if(U.lib){U.lib=null;render(1)}return}
+if(a=="mclose"){if($("#modal [inert]"))return;mclose();if(U.lib){U.lib=null;render(1)}return}
 if(a=="cfyes"){f=U.cf;U.cf=null;mclose();if(f)f();return}
 if(a=="tclose"){tclose(id);return}
 if(a=="undo"){f=U.tc[id];tclose(id);if(f)f();return}
@@ -269,7 +268,13 @@ mv(E.sel,e.key=="ArrowLeft"?-s:e.key=="ArrowRight"?s:0,e.key=="ArrowUp"?-s:e.key
 K={v:"cur",p:"p",l:"l",d:"d",a:"a",r:"r",o:"e",t:"t",s:"txt",x:"era",b:"ball",c:"cone",f:"player",m:"mannequin",g:"goalM",w:"ladder",h:"barrier",k:"pole"};
 if(!m&&K[e.key.toLowerCase()]){E.tool=K[e.key.toLowerCase()];E.sel=null;if(IK.indexOf(E.tool)>=0)E.size=toolSize(E.tool);rail();eui();paint()}
 return}
-if(e.key=="Escape"&&$("#modal").children.length){mclose();if(U.lib){U.lib=null;render(1)}}
+if($("#modal").children.length){
+  if(e.key==="Escape" && !e.repeat && !$("dialog[open]") && !$("#modal [inert]")){
+    e.preventDefault();
+    $("#modal button[data-a=mclose]")?.click();
+  }
+  return;
+}
 if(m&&e.key.toLowerCase()=="p"&&rt().p=="doc"){e.preventDefault();pdf(rt().id)}});
 
 /* ---------- ТЕМА И ЗАПУСК ---------- */

@@ -118,7 +118,7 @@ const Calendar=(()=>{
     const source=S;
     next.updAll=Date.now();
     if(form)form.inert=true;
-    const ok=await persistNow(next);
+    const ok=await persistDraft(next);
     if(form)form.inert=false;
     if(!ok || S!==source)return false;
     Object.assign(S,next);
@@ -154,6 +154,18 @@ const Calendar=(()=>{
       <button class="btn gh" type="button" data-a="mclose">Отмена</button>
       <button class="btn p" type="submit">Сохранить</button></div></form>`);
     const form=$("#calForm"),fields=form.elements;
+    const link=form.querySelector("a");
+    // При изменении полей переход в карточку не должен сбрасывать ввод.
+    if(link)form.oninput=()=>{
+      const open=document.createElement("button");
+      open.type="submit";
+      open.className="btn sm";
+      open.dataset.open=link.hash;
+      open.textContent=e.type==="training"?"Сохранить и открыть конспект":"Сохранить и открыть матч";
+      link.parentElement.append(open);
+      link.remove();
+      form.oninput=null;
+    };
     function update(){
       const kind=fields.type.value,game=isMatch({type:kind});
       fields.subject.innerHTML=options(names(subjects[kind]),e?.subject);
@@ -193,7 +205,8 @@ const Calendar=(()=>{
       if(state.type!==data.type)state.type="";
       if(state.status!==data.eventStatus)state.status="";
       mclose();
-      if(match && !e)location.hash="matches/"+next.club.schedule.at(-1).id;
+      if(ev.submitter?.dataset.open)location.hash=ev.submitter.dataset.open;
+      else if(match && !e)location.hash="matches/"+next.club.schedule.at(-1).id;
       else render(1);
     };
   }

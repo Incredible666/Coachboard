@@ -96,6 +96,8 @@ class Priorities(BrowserCase):
         p.check('input[value=strength]')
         self.topics()
         p.locator('.mb').click(position={"x": 2, "y": 2})
+        self.assertTrue(p.is_visible("#libraryTopics"))
+        p.click(".mo [data-a=mclose]")
         self.assertTrue(p.locator('[data-library-filter=theme] option[value=strength]').count())
         self.new()
         p.fill('[data-b="draft|technical"]', "Передача")

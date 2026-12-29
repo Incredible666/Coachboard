@@ -81,7 +81,7 @@ var Priorities=(()=>{
           const snapshot={...S,club:{...S.club,themes:edit.items},set:edit.set,updAll:next.upd,
             docs:S.docs.map(item=>item===d?next:item)};
           dialog.inert=true;
-          const ok=await persistNow(snapshot);
+          const ok=await persistDraft(snapshot);
           dialog.inert=false;
           if(!ok){
             dialog.querySelector(".topic-error").textContent="Не удалось сохранить. Проверьте свободное место.";
