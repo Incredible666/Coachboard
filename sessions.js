@@ -225,7 +225,7 @@ const Sessions=(()=>{
         <option value="-1" ${!ctx?"selected":""}>Без привязки</option></select></label>`:"";
       const info=ctx?[data.regime,data.duration,data.pre && "До тренировки · "+data.pre,data.theory && "Теория · "+data.theory,
         calendar && value(ctx,"tasks")].filter(Boolean).join(" · "):"";
-      box.innerHTML=chooser+(info?`<small>${es(info)}</small>`:"")+(active?Meso.hint(date.value,age.value,team?.value,ctx?.m):"");
+      box.innerHTML=chooser+(info?`<small>${es(info)}</small>`:"")+(active?Meso.hint(date.value,age.value,team?.value,ctx?.m,true):"");
       if(get("#sessionPlan"))get("#sessionPlan").onchange=ev=>{
         manual=true;update(+ev.target.value);
       };
@@ -248,6 +248,7 @@ const Sessions=(()=>{
         if(team)d.teamId=team.value;
         for(const r of d.roster)r.was=false;
       }
+      Meso.fillCards(d,ctx?.m,root);
       return d;
     };
   }

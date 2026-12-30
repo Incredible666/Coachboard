@@ -131,7 +131,7 @@ const Calendar=(()=>{
       (!type || e.type===type));
     const rows=visible.filter(e=>e.date>=start && e.date<end);
     const label=period==="year"?date.slice(0,4):period==="week"?sd(start)+" — "+sd(microDate(end,-1)):
-      period==="day"?sd(date):MON[ym(date).m]+" "+date.slice(0,4);
+      period==="day"?microWeekday(date)+" · "+sd(date):MON[ym(date).m]+" "+date.slice(0,4);
     const list=view!=="grid" || period==="day";
     return `<section id="schedule"><div class="vh"><div><div class="ab s"></div><h2>Календарь</h2></div>
       <button class="btn p" data-cal="new">${ic("plus","i s")}Добавить событие</button></div>
@@ -271,7 +271,11 @@ const Calendar=(()=>{
       case "new":return edit(null,day);
       case "view":state.view=value;break;
       case "filter":state.type=value;break;
-      case "today":state.date=td();break;
+      case "today":
+        state.date=td();
+        state.period="day";
+        render();
+        return;
       case "month":case "day":if(!navigable(day))return;state.period=cal;state.date=day;break;
       case "prev":case "next":{
         const n=cal==="prev"?-1:1;

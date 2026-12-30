@@ -837,7 +837,7 @@ body:has(#priorities[open]){overflow:hidden}
 /* Циклы и перенос задач */
 .cycle-summary,.cycle-weeks,.cycle-weeks article,#toSession,#toMicro,#fillCycle,.game-body,.game-group{display:grid;gap:14px;min-width:0}
 .cycle-summary,.cycle-weeks{margin:14px 0}
-.cycle-row{display:grid;grid-template-columns:1fr 2fr 1.4fr 1fr 1.25fr;gap:14px;align-items:start}
+.cycle-row{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
 .cycle-row label,.cycle-summary label,#toSession label,#toMicro label,.game-body label{display:grid;gap:6px;min-width:0;font-size:13px;color:var(--mu)}
 .cycle-row .in,.cycle-summary .in,.game-body .in{width:100%;min-width:0}
 .cycle-weeks .shared,.game-body .shared{color:var(--am)}
@@ -1036,6 +1036,27 @@ body:has(#priorities[open]){overflow:hidden}
 
 /* Недельные блоки мезоцикла */
 .cycle-weeks article{grid-template-columns:minmax(0,1fr)}
+.week-head .week-name{width:180px;max-width:100%;margin-left:auto;font-size:13px;padding:7px 10px}
+.week-field{display:grid;min-width:0;gap:5px}
+.week-field.focus{grid-column:1/-1}
+.week-field>div,.exercise-tools,.meso-copy{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.week-field>div{justify-content:space-between;font-size:13px}
+.week-field button{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;color:var(--li);background:var(--s2);border-radius:8px}
+.week-field textarea.in{min-height:42px;height:42px;field-sizing:content;resize:vertical}
+.week-field textarea.in:is(:focus,:not(:placeholder-shown)){height:auto}
+.week-pair{display:grid;grid-template-columns:1fr 1fr}
+.meso-grid button.meso-entry{border:1px dashed var(--l2);border-radius:8px;padding:7px;margin-top:6px;min-height:40px}
+.meso-entry small{color:var(--li);font-size:11px}
+.meso-entry .meso-ex{display:block;color:var(--ch);font-weight:400}
+.meso-grid button.meso-entry:hover{border-color:var(--li);text-decoration:none;background:var(--s2)}
+#mesoDay{display:grid;gap:12px}
+#mesoDay small{color:var(--mu);font-size:12px}
+.exercise-library>div{max-height:23vh;overflow:auto;margin-top:6px}
+.exercise-library button{display:flex;align-items:center;gap:10px;width:100%;padding:9px;text-align:left;border-bottom:1px solid var(--ln);font-size:13px;overflow-wrap:anywhere}
+.exercise-library button:hover{background:var(--s3)}
+.exercise-library small{display:block}
+.exercise-library .i{color:var(--li)}
+#toSession .meso-copy,.meso-copy{display:flex;align-items:center;gap:8px;color:var(--ch);margin-top:5px}
 .week-head span{color:var(--li);font-size:14px;overflow-wrap:anywhere}
 .week-link label{display:flex;align-items:center;color:var(--mu);gap:10px;font-size:13px;max-width:100%}
 .week-link select{width:auto;min-width:0;max-width:450px;text-overflow:ellipsis}

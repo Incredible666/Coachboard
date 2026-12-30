@@ -88,7 +88,7 @@ const Cycles=(()=>{
     const suggested=m.goals.map(g=>g.t || goals.shift() || "");
     if(goals.length)suggested[0]=[suggested[0],...goals].join(" · ");
     modal(`<form id="toMicro"><h3>Задачи микроцикла</h3><p class="ms">${es(m.name)} · ${sd(m.from)} – ${sd(m.to)} · ${es(m.age)}</p>
-      <p>Фокус · ${es(w.focus || "—")}</p><p>Цели блока · ${es(block.goals || "—")}</p>
+      <p>Тема недели · ${es(Meso.weekValue(w,"focus") || "—")}</p><p>Цели блока · ${es(block.goals || "—")}</p>
       ${suggested.map((s,i)=>`<label class="f">Цель ${i+1}<textarea class="in" name="goal" rows="2">${es(s)}</textarea></label>`).join("")}
       ${topics.themeIds.length?`<label><input name="topics" type="checkbox" checked> Добавить темы блока</label>${TopicUI.summary(topics)}`:""}
       <div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button><button class="btn p">Применить и открыть</button></div></form>`);
@@ -154,7 +154,7 @@ const Cycles=(()=>{
       ["regime","Режим"],["load","Величина нагрузки"],["duration","Объём (мин)"],["pre","Работа до тренировки"],["theory","Теория"]];
     modal(`<form id="toSession"><h3>${current?"Передать задачи":"Новое занятие"} · ТЗ ${n+1}</h3>
       <p class="ms">${es(m.age)} · ${sd(ctx.day.date)} · ${es(m.name)}</p>
-      ${Meso.hint(ctx.day.date,m.age,m.teamId,m)}
+      ${Meso.hint(ctx.day.date,m.age,m.teamId,m,!current)}
       ${!current?`<div class="mg">${fields.map(([key,title])=>`<label>${title}${key==="subject"?
         `<select class="in" name="subject">${Calendar.subjects.training.map(v=>`<option ${v===d.subject?"selected":""}>${es(v)}</option>`).join("")}</select>`:
         `<input name="${key}" class="in" value="${es(d[key])}">`}</label>`).join("")}</div>`:""}
@@ -168,7 +168,10 @@ const Cycles=(()=>{
       d.prepTasks=Object.fromEntries(Object.keys(Themes.kinds).map(k=>[k,form.get(k)]));
       const map=Themes.index(S.club.themes);
       d.themeIds=ids.filter(id=>d.prepTasks[map.get(id).kind].trim());
-      if(!current)for(const [field] of fields)d[field]=form.get(field);
+      if(!current){
+        for(const [field] of fields)d[field]=form.get(field);
+        Meso.fillCards(d,m,ev.target);
+      }
       if(current && !Sessions.source(current))d.taskSource=plan.taskSource;
       d.upd=Date.now();
       const next={...S,docs:current?S.docs.map(x=>x===current?d:x):[d,...S.docs]};

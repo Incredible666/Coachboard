@@ -131,7 +131,7 @@ if(a==="compareSession")return Sessions.compare(S.docs.find(x=>x.id===id));
 if(["mesTopics","mesDay","mesEvent","mesMicro","mesSample"].includes(a)){
   const block=S.meso.find(x=>x.id===id),j=el.dataset.j===undefined?undefined:Number(el.dataset.j);
   if(!block)return;
-  if(a==="mesTopics")return Meso.openTopics(block,i,j);
+  if(a==="mesTopics")return Meso.openTopics(block,i,j,el.dataset.field);
   if(a==="mesDay")return Meso.editDay(block,i,j);
   if(a==="mesEvent")return Calendar.edit(null,microDate(block.from,i*7+j),block.age,block.teamId);
   if(a==="mesMicro")return Planning.edit("micro",null,false,false,{block,index:i});
@@ -218,7 +218,8 @@ else m[k[2]]=t.value;
 if(k[2]==="weekNo" || k[2]==="name")$("#microTitle").textContent=m.name+" · №"+m.weekNo;
 Sessions.refresh();autos();return}
 if(k[0]=="me"){m=S.meso.filter(function(y){return y.id==k[1]})[0];if(!m)return;
-if(k[2]=="w"){w=m.weeks[+k[3]];if(w)w[k[4]]=t.value}else m[k[2]]=t.value;autos()}});
+if(k[2]=="w"){w=m.weeks[+k[3]];if(w)Meso.writeWeek(w,k[4],t.value)}else m[k[2]]=t.value;
+m.upd=Date.now();autos()}});
 
 /* ---------- ИЗМЕНЕНИЯ (селекты и чекбоксы) ---------- */
 document.addEventListener("change",function(e){var t=e.target,k,d,r,m,tr,ix,tb,cl2,mc2,o2,other,dy,w;

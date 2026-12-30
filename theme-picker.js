@@ -266,7 +266,7 @@ var TopicUI=(()=>{
         for(const child of children.get(node.id) || [])collect(child);
       }
       roots.forEach(collect);
-      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.meso.flatMap(m=>m.weeks.flatMap(w=>[w,...w.days || []])),...S.annual,...S.annual.flatMap(Season.weeks)];
+      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.meso.flatMap(m=>m.weeks.flatMap(w=>[w,w.regimeTopics,w.principleTopics,...w.days || []].filter(Boolean))),...S.annual,...S.annual.flatMap(Season.weeks)];
       const used=new Set();
       for(const record of records)for(const topic of Themes.selected(record,map)){
         if(ids.has(topic.id))for(const parent of Themes.path(topic,map))used.add(parent.id);
@@ -477,7 +477,10 @@ var TopicUI=(()=>{
           return;
         }
         const owner=slot?S[list].find(p=>p.id===id):target;
-        if(slot)Object.assign(slot.record,selection);
+        if(slot){
+          Object.assign(slot.record,selection);
+          slot.onPick?.(selection.themeIds);
+        }
         const update=slot?(slot.weeks?{weeks:slot.weeks}:{months:slot.months}):selection;
         if(list==="micro"){
           update.goals=Themes.microGoals(target,selection.themeIds,map);

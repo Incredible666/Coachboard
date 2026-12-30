@@ -18,6 +18,17 @@ const Meso=(()=>{
   const blocked=events=>events.some(e=>e.type==="off" || Calendar.isMatch(e)) && !events.some(e=>e.type==="training");
   const titles=(x,map)=>Themes.selected(x,map).map(t=>Themes.caption(t,map)).join("; ");
   const text=(...values)=>[...new Set(values.filter(Boolean))].join(" · ");
+  // focus сохраняет ручную тему из прежних планов. У каждого поля свой выбор из справочника.
+  const weekLabels={focus:"Тема недели",regime:"Режим нагрузки",principle:"Принцип"};
+  function weekValue(w,key,map=Themes.index(S.club.themes)){
+    const ref=key==="focus"?w:w[key+"Topics"];
+    return text(w[key],ref && titles(ref,map));
+  }
+  function writeWeek(w,key,value){
+    w[key]=value;
+    if(key==="focus")w.themeIds=[];
+    else if(key==="regime" || key==="principle")delete w[key+"Topics"];
+  }
   function suggested(ids,date){
     const cards=S.ex.filter(c=>c.themeIds?.some(id=>ids.includes(id)))
       .map(c=>c.name || c.title).filter(Boolean).slice(0,3);
@@ -54,8 +65,8 @@ const Meso=(()=>{
     const schedule=Calendar.records().filter(e=>Calendar.applies(m,e) && e.eventStatus!=="cancel");
     m.weeks.forEach((w,i)=>{
       if(!w.themeIds?.length && !w.focus)w.themeIds=[patterns[(1+i*3)%patterns.length][0]];
-      w.regime ||= S.club.regimes[0];
-      w.principle ||= map.get(i%2?"initiative":"communication").name;
+      if(!weekValue(w,"regime",map))w.regime=S.club.regimes[0];
+      if(!weekValue(w,"principle",map))w.principle=map.get(i%2?"initiative":"communication").name;
       dates(m,i).forEach((date,j)=>{
         if(blocked(schedule.filter(e=>e.date===date)))return;
         const day=ensure(w,j);
@@ -74,24 +85,52 @@ const Meso=(()=>{
     };
     return choices.sort((a,b)=>priority(b)-priority(a))[0];
   }
-  function hint(date,age,teamId,micro){
+  const lines=value=>(value || "").split("\n").map(v=>v.trim()).filter(Boolean);
+  const exerciseName=c=>(c.name || c.title || "").replace(/[\r\n]+/g," ").trim();
+  // Переносим только в новый бланк. При удалении упражнения из библиотеки остаётся название.
+  function fillCards(doc,micro,root){
+    if(!root.querySelector("[data-use-exercises]:checked"))return;
+    const m=match(doc.date,doc.age,doc.teamId,micro);
+    if(!m)return;
+    const n=number(m,doc.date),i=Math.floor(n/7);
+    const {day,exercises}=details(m,i,n%7,rows(m,doc.date));
+    lines(exercises).forEach((title,index)=>{
+      const ref=day.exerciseRefs?.[index];
+      const library=ref && S.ex.find(c=>c.id===ref);
+      const card=library?cl(library):nc(title);
+      if(!library)addGoals(card.dr);
+      card.id=uid();
+      card.title=title;
+      doc.cards[index]=card;
+    });
+  }
+  function hint(date,age,teamId,micro,creating=false){
     const m=match(date,age,teamId,micro);
     if(!m)return "";
     const n=number(m,date),i=Math.floor(n/7),events=rows(m,date);
     if(!m.weeks[i])return "";
-    const {w,topic,focus,exercises,extra}=details(m,i,n%7,events);
-    const list=[["Тема",topic],["Цели",m.goals],["Режим и нагрузка",text(w.regime,w.load)],["Принцип",w.principle],
+    const {w,topic,focus,exercises,extra,day}=details(m,i,n%7,events);
+    const list=[["Тема недели",topic],["Цели",m.goals],["Режим нагрузки",weekValue(w,"regime")],["Принцип",weekValue(w,"principle")],
       ["По календарю",events.filter(e=>e.type!=="training").map(Sessions.eventTitle).join(", ")],
-      ["Задача дня",focus],["Пример упражнений",exercises],["Дополнительно",extra]];
+      ["Задача дня",focus],[day.exercises?"Упражнения":"Вариант упражнений",exercises],["Дополнительно",extra]];
     return `<aside class="meso-hint"><strong>Из мезоцикла · ${es(m.name)} · ${sd(date)}</strong>
-      ${list.filter(([,v])=>v).map(([label,v])=>`<div><b>${label}</b><span>${es(v)}</span></div>`).join("")}</aside>`;
+      ${list.filter(([,v])=>v).map(([label,v])=>`<div><b>${label}</b><span>${es(v)}</span></div>`).join("")}
+      ${creating && exercises?`<label class="meso-copy"><input class="ck" type="checkbox" data-use-exercises ${day.exercises?"checked":""}>
+        Перенести в карточки ТЗ · ${lines(exercises).length}</label>`:""}</aside>`;
   }
-  function openTopics(m,i,j){
+  function openTopics(m,i,j,field="focus"){
     const weeks=cl(m.weeks),w=weeks[i];
-    const record=j===undefined?w:ensure(w,j);
+    if(j!==undefined){
+      const record=ensure(w,j);
+      delete record.sample;
+      return TopicUI.open("meso",m.id,null,null,{weeks,record,title:"Темы на "+sd(microDate(m.from,7*i+j))});
+    }
+    const record=field==="focus"?w:(w[field+"Topics"] ||= {themeIds:[]});
     record.themeIds ||= [];
-    delete record.sample;
-    TopicUI.open("meso",m.id,null,null,{weeks,record,title:j===undefined?"Темы недели":"Темы на "+sd(microDate(m.from,7*i+j))});
+    const kind={regime:"physical",principle:"theory"}[field];
+    TopicUI.open("meso",m.id,record.themeIds.length?null:kind,null,{
+      weeks,record,title:weekLabels[field],onPick(ids){if(ids.length)w[field]=""}
+    });
   }
   function editDay(m,i,j){
     const date=microDate(m.from,7*i+j),events=rows(m,date);
@@ -99,16 +138,64 @@ const Meso=(()=>{
     modal(`<form id="mesoDay"><h3>${microWeekday(date)} · ${sd(date)}</h3>
       ${TopicUI.summary({themeIds:day.themeIds || []})}
       <label class="f">Задача дня<textarea class="in" rows="2" name="focus">${es(day.focus)}</textarea></label>
-      <label class="f">Пример упражнений<textarea class="in" rows="5" name="exercises" placeholder="${es(exercises)}">${es(day.exercises)}</textarea></label>
+      <label class="f">Примерные упражнения<textarea class="in" rows="4" name="exercises"
+        placeholder="По одному названию в строке">${es(day.exercises)}</textarea></label>
+      <div class="exercise-tools">
+        <button type="button" class="btn sm" data-library aria-expanded="false">${ic("lib","i s")}Из библиотеки</button>
+        ${!day.exercises && exercises?'<button type="button" class="btn sm" data-example>Вставить вариант</button>':""}
+      </div>
+      <section class="exercise-library" hidden>
+        <input class="in" type="search" aria-label="Поиск упражнений" placeholder="Найти по названию или описанию">
+        <div></div>
+      </section>
+      <small>Каждая строка станет отдельной карточкой нового ТЗ. У выбранных из библиотеки упражнений сохранятся схемы и описание.</small>
       <label class="f">Дополнительная работа<input class="in" name="extra" value="${es(day.extra)}"></label>
-      <p class="ms">План появится в подсказках нового ТЗ. Состав и упражнения конспекта остаются на выбор тренера.</p>
+
       <div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button><button class="btn p">Сохранить</button></div></form>`);
-    $("#mesoDay").onsubmit=async ev=>{
+    const form=$("#mesoDay"),input=form.elements.exercises;
+    const pane=form.querySelector(".exercise-library"),search=pane.querySelector("input");
+    const refs=lines(day.exercises).map((name,k)=>({name,id:day.exerciseRefs?.[k]}));
+    function append(name,id){
+      input.value=[input.value.trimEnd(),name].filter(Boolean).join("\n");
+      refs.push({name,id});
+      input.scrollTop=input.scrollHeight;
+    }
+    const example=form.querySelector("[data-example]");
+    if(example)example.onclick=()=>{append(exercises);example.hidden=true};
+    function drawLibrary(){
+      const q=search.value.toLowerCase().trim();
+      pane.querySelector("div").innerHTML=S.ex.filter(c=>exerciseName(c) &&
+        (exerciseName(c)+" "+c.desc).toLowerCase().includes(q)).map(c=>
+        `<button type="button" data-exercise="${c.id}">${ic("plus","i s")}<span><b>${es(exerciseName(c))}</b>
+          <small>${es(c.desc.slice(0,100))}</small></span></button>`).join("") ||
+        (S.ex.length?"Нет совпадений":"Библиотека пуста. Впишите названия вручную.");
+    }
+    form.querySelector("[data-library]").onclick=ev=>{
+      pane.hidden=!pane.hidden;
+      ev.currentTarget.setAttribute("aria-expanded",!pane.hidden);
+      if(!pane.hidden){drawLibrary();search.focus()}
+    };
+    search.oninput=drawLibrary;
+    search.onkeydown=e=>{if(e.key==="Enter")e.preventDefault()};
+    pane.onclick=e=>{
+      const button=e.target.closest("[data-exercise]");
+      if(!button)return;
+      const card=S.ex.find(c=>c.id===button.dataset.exercise);
+      if(card)append(exerciseName(card),card.id);
+    };
+    form.onsubmit=async ev=>{
       ev.preventDefault();
       const f=ev.target,weeks=cl(m.weeks);
       if(f.inert || !S.meso.includes(m))return;
       const edited=ensure(weeks[i],j);
       Object.assign(edited,Object.fromEntries(new FormData(f)));
+      const remaining=refs.slice();
+      const names=lines(edited.exercises);
+      edited.exercises=names.join("\n");
+      edited.exerciseRefs=names.map(name=>{
+        const k=remaining.findIndex(r=>r.name===name);
+        return k<0?null:remaining.splice(k,1)[0].id || null;
+      });
       delete edited.sample;
       const meso=S.meso.map(x=>x===m?{...m,weeks,upd:Date.now()}:x);
       if(await Calendar.commit({...S,meso},f)){mclose();render(1)}
@@ -130,7 +217,19 @@ const Meso=(()=>{
       const fits=o=>o.from<=finish && o.to>=start && Sessions.compatible(m,o.age,o.teamId);
       const sorted=S.micro.slice().sort((a,b)=>Number(fits(b))-Number(fits(a)));
       const attrs=`data-id="${m.id}" data-i="${i}"`;
-      const topic=titles(w,map);
+      const topic=weekValue(w,"focus",map);
+      const field=key=>{
+        const label=weekLabels[key],value=weekValue(w,key,map);
+        const binding=`class="in" data-b="${b+key}" aria-label="${label}"`;
+        const list="regimes-"+i;
+        return `<div class="week-field ${key}">
+          <div><b>${label}</b><button data-a="mesTopics" ${attrs} data-field="${key}"
+            aria-label="${label} из библиотеки тем">${ic("lib","i s")} Из тем</button></div>
+          ${key==="regime"?`<input ${binding} list="${list}" value="${es(value)}" placeholder="Выберите режим">
+            <datalist id="${list}">${S.club.regimes.map(v=>option(v,v)).join("")}</datalist>`:
+            `<textarea ${binding} rows="2" placeholder="Выберите тему или впишите текст">${es(value)}</textarea>`}
+        </div>`;
+      };
       const heads=days.map(date=>`<th scope="col">${microWeekday(date)} · ${sd(date).slice(0,5)}</th>`).join("");
       const cells=days.map((date,j)=>{
         const events=byDate.get(date) || [];
@@ -145,26 +244,24 @@ const Meso=(()=>{
         return `<td class="${blocked(events)?"reserved":""}">${info}
           ${times?.length?`<small>МЦ · ${es(times.join(" / "))}</small>`:""}
           ${focus?`<strong>${es(focus)}</strong>`:""}
-          ${exercises?`<div class="meso-ex">${!day.exercises?"<small>Вариант</small>":""}${es(exercises)}</div>`:""}
+          ${print?(exercises?`<div class="meso-ex">${es(exercises)}</div>`:""):
+            !blocked(events) || exercises?`<button class="meso-entry" data-a="mesDay" ${attrs} data-j="${j}" aria-label="Упражнения на ${sd(date)}">
+              <small>${day.exercises?"Упражнения":exercises?"Вариант упражнений":"＋ Упражнения"}</small>${exercises?`<span class="meso-ex">${es(exercises)}</span>`:""}</button>`:""}
           ${extra?`<div class="meso-extra">${es(extra)}</div>`:""}
           ${print?"":`<div class="meso-actions">
             <button data-a="mesTopics" ${attrs} data-j="${j}">Темы</button>
-            <button data-a="mesDay" ${attrs} data-j="${j}">План дня</button>
+            ${blocked(events) && !exercises?`<button data-a="mesDay" ${attrs} data-j="${j}">План дня</button>`:""}
             <button data-a="mesEvent" ${attrs} data-j="${j}" aria-label="Событие на ${sd(date)}">＋</button></div>`}
         </td>`;
       }).join("");
       const table=`<div class="meso-scroll"><table class="meso-grid" style="--days:${days.length}"><thead><tr>${heads}</tr></thead><tbody><tr>${cells}</tr></tbody></table></div>`;
-      if(print)return `<section class="meso-paper"><b>${es(text(w.name,w.focus,topic))}</b>
-        <div>${es(text(w.regime,w.load,w.principle,current?.name))}</div>${table}</section>`;
+      if(print)return `<section class="meso-paper"><b>${es(text(w.name,current?.name))}</b>
+        <div>Тема недели · ${es(topic || "—")}</div>
+        <div class="week-pair"><span>Режим нагрузки · ${es(weekValue(w,"regime",map) || "—")}</span>
+          <span>Принцип · ${es(weekValue(w,"principle",map) || "—")}</span></div>${table}</section>`;
       return `<article class="pn"><div class="week-head"><strong>${sd(start)} – ${sd(finish)}</strong>
-        <button class="btn sm" data-a="mesTopics" ${attrs}>Темы недели</button><span>${es(topic)}</span></div>
-        <div class="cycle-row">
-          <label>Неделя<input class="in" data-b="${b}name" value="${es(w.name)}"></label>
-          <label>Тема / фокус<input class="in" data-b="${b}focus" value="${es(w.focus)}"></label>
-          <label>Режим<select class="in" data-b="${b}regime">${["",...S.club.regimes].map(v=>option(v,v || "Не задан",w.regime)).join("")}</select></label>
-          <label>Нагрузка<select class="in" data-b="${b}load">${S.club.loads.map(v=>option(v,v,w.load)).join("")}</select></label>
-          <label>Принцип<input class="in" data-b="${b}principle" value="${es(w.principle)}"></label>
-        </div>${table}
+        <input class="in week-name" aria-label="Название недели" data-b="${b}name" value="${es(w.name)}"></div>
+        <div class="cycle-row">${field("focus")}${field("regime")}${field("principle")}</div>${table}
         <div class="week-link"><label>Микроцикл<select class="in" data-b="${b}microId"><option value="">Не привязан</option>
           ${sorted.map(o=>option(o.id,text(o.age,Season.teamName(o.teamId),sd(o.from)+" – "+sd(o.to),o.name),w.microId)).join("")}</select></label>
           ${current?`<a class="btn sm" href="#miedit/${current.id}">Открыть микроцикл</a>
@@ -203,7 +300,7 @@ const Meso=(()=>{
       if(sessions.length>1)day.second=blankDay();
       daySessions(day).forEach((s,l)=>{
         const e=sessions[l];
-        s.nature=w.regime || "–";
+        s.nature=weekValue(w,"regime",map) || "–";
         s.magnitude=w.load || "–";
         if(!l){s.tasks=tasks.join("\n");s.pre=info.extra || ""}
         if(e)Object.assign(s,{docId:e.id,place:e.place,time:e.time,subject:e.subject});
@@ -218,5 +315,5 @@ const Meso=(()=>{
     micro.themeIds=[...new Set([...micro.themeIds,...m.themeIds,...[...linked].flatMap(i=>weeks[i].themeIds || [])])];
     return S.meso.map(o=>o===m?{...m,weeks,upd:Date.now()}:o);
   }
-  return {hint,openTopics,editDay,grid,populate,connect,dates,match};
+  return {fillCards,weekValue,writeWeek,hint,openTopics,editDay,grid,populate,connect,dates,match};
 })();

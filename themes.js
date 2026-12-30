@@ -303,6 +303,9 @@ var Themes=(()=>{
     for(const m of state.meso){
       for(const w of m.weeks){
         if(w.themeIds!==undefined && !references(w,map))return false;
+        for(const ref of [w.regimeTopics,w.principleTopics]){
+          if(ref!==undefined && (!isRecord(ref) || !references(ref,map)))return false;
+        }
         for(const day of w.days || [])if(!references(day,map))return false;
       }
     }

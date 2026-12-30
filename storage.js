@@ -89,7 +89,9 @@ function validMeso(m){
     typeof m.goals==="string" && Array.isArray(m.weeks) &&
     m.weeks.every(w=>isRecord(w) && (!w.microId || validId(w.microId)) &&
       (w.days===undefined || (Array.isArray(w.days) && w.days.length<=7 &&
-        w.days.every(d=>isRecord(d) && ["focus","exercises","extra"].every(k=>d[k]===undefined || typeof d[k]==="string")))));
+        w.days.every(d=>isRecord(d) &&
+          (d.exerciseRefs===undefined || (Array.isArray(d.exerciseRefs) && d.exerciseRefs.every(id=>id===null || validId(id)))) &&
+          ["focus","exercises","extra"].every(k=>d[k]===undefined || typeof d[k]==="string")))));
 }
 
 function supportedVersion(version){

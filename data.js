@@ -46,7 +46,7 @@ function newMicro(){
   return cycle;
 }
 function blankWeek(index){
-  return {name:"Неделя "+(index+1),focus:"",load:"Средняя",microId:null};
+  return {name:"Неделя "+(index+1),focus:"",regime:"",principle:"",microId:null};
 }
 function periodWeeks(from,to){
   return Math.ceil(((Date.parse(to)-Date.parse(from))/86400000+1)/7);
