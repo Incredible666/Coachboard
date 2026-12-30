@@ -81,6 +81,7 @@ const Season=(()=>{
     sd(start(p))+" – "+sd(end(p)),p.age,teamName(p.teamId)].filter(Boolean).join(" · ");
   const includes=(p,date)=>date>=start(p) && date<=end(p);
   const belongs=(p,e)=>e.teamId?e.teamId===p.teamId:fits(e,p.age);
+  const events=p=>Calendar.records().filter(e=>includes(p,e.date) && belongs(p,e));
   function missing(p){
     const busy=new Set((S.club.schedule || []).filter(e=>Calendar.isMatch(e) && belongs(p,e)).map(e=>e.date));
     return fixtures().filter(e=>includes(p,e.date) && !busy.has(e.date));
@@ -94,11 +95,16 @@ const Season=(()=>{
   }
   const findTeam=()=>teams().find(t=>t.name.toLowerCase()===$("#planTeam").value.trim().toLowerCase());
   function configure(p){
+    // Учитываем старые месячные отметки по исходным датам, до изменения сезона.
+    p.periods=periodsOf(p);
     p.from=$("#seasonFrom").value;
     p.to=$("#seasonTo").value;
     p.year=Number(p.from.slice(0,4));
     if(p.to<p.from || Number(p.to.slice(0,4))>p.year+1)
       return "Выберите окончание не раньше начала, в том же или следующем году.";
+    const outside=p.periods.find(r=>!includes(p,r.from) || !includes(p,r.to));
+    if(outside)return "Сначала измените даты периода «"+outside.name+"» ("+dates(outside)+"). Он выходит за границы сезона.";
+    syncMonthLabels(p);
     const name=$("#planTeam").value.trim();
     p.teamId=findTeam()?.id || (name?uid():"");
     p.seasonId ||= uid();
@@ -121,6 +127,52 @@ const Season=(()=>{
   function grid(p){
     const months=p.months || empty();
     return months.length===12 && slots(p).length>12?months.concat(empty()):months;
+  }
+
+  const dates=r=>sd(r.from)+(r.from===r.to?"":" – "+sd(r.to));
+  function periodColor(r){
+    const index=S.club.periods.indexOf(r.name);
+    return ["te","sk","am","mg"][index<0?3:index%4];
+  }
+  const overlaps=(a,b)=>a.from<=b.to && b.from<=a.to;
+  const byDate=(a,b)=>a.from.localeCompare(b.from);
+  function monthRange(p,{key,m,y}){
+    const first=key+"-01",last=iso(new Date(y,m+1,0));
+    return {from:first<start(p)?start(p):first,to:last>end(p)?end(p):last};
+  }
+  function periodsOf(p){
+    if(p.periods)return p.periods.slice().sort(byDate);
+    if(!p.months)return [];
+    return slots(p).flatMap(slot=>{
+      const name=p.months[slot.i]?.period.trim();
+      return name?[{id:"month-"+slot.key,name,goals:"",...monthRange(p,slot)}]:[];
+    });
+  }
+  // Поле старого формата заполняем только при точном совпадении с месяцем.
+  function syncMonthLabels(p){
+    if(!p.months)return;
+    for(const slot of slots(p)){
+      const {from,to}=monthRange(p,slot);
+      const exact=p.periods.find(r=>r.from===from && r.to===to);
+      if(p.months[slot.i])p.months[slot.i].period=exact?.name || "";
+    }
+  }
+  function validPeriods(p,validDay){
+    if(p.periods===undefined)return true;
+    if(!validCollection(p.periods,r=>typeof r.name==="string" && r.name.trim() && typeof r.goals==="string" &&
+      validDay(r.from) && validDay(r.to) && r.from<=r.to && includes(p,r.from) && includes(p,r.to)))return false;
+    return periodsOf(p).every((r,i,rows)=>!i || !overlaps(rows[i-1],r));
+  }
+  // Первое свободное окно в выбранном месяце или во всём сезоне.
+  function gap({from,to},periods){
+    for(const r of periods){
+      if(r.to<from)continue;
+      if(r.from>to)break;
+      if(r.from>from)return {from,to:microDate(r.from,-1)};
+      if(r.to>=to)return null;
+      from=microDate(r.to,1);
+    }
+    return {from,to};
   }
   function options(plan,fromTemplate){
     if(weeks(plan).some(w=>w.themeIds.length) || plan.months?.some(m=>m.goals || m.period))return "";
@@ -162,6 +214,29 @@ const Season=(()=>{
   let current,month=0,mode="month",focusWeek=0;
   const modes={month:"Месяц",year:"Весь год"};
   const monthButton=(i,label)=>`<button data-month="${i}" aria-pressed="${mode==="month" && month===i}">${label}</button>`;
+  const activeMonth=p=>slots(p).find(v=>v.i===month);
+  const windowFor=p=>mode==="month"?monthRange(p,activeMonth(p)):{from:start(p),to:end(p)};
+  function selectDay(plan,date){
+    current=plan.id;mode="month";focusWeek=0;
+    month=slots(plan).find(v=>date.startsWith(v.key)).i;
+  }
+
+  function periodPanel(plan,rows){
+    const range=windowFor(plan),periods=periodsOf(plan).filter(r=>overlaps(r,range));
+    return `<section class="season-periods pn">
+      <div class="season-line"><strong>Периоды сезона</strong>
+        <div class="season-line">
+        <button class="btn sm gh" data-season="calendar">${ic("calendar","i s")}В календарь</button>
+        ${gap(range,periods)?'<button class="btn sm" data-season="period">'+ic("plus","i s")+'Период</button>':""}</div>
+      </div>
+      ${periods.length?`<div class="period-list">${periods.map(r=>`
+        <button data-season="period" data-period="${r.id}" class="period-item" style="--period-color:var(--${periodColor(r)})">
+          <span>${dates(r)} ${ic("edit","i s")}</span><b>${es(r.name)}</b>
+          ${r.goals?`<small>${es(r.goals)}</small>`:""}
+        </button>`).join("")}</div>`:`<small>На ${mode==="month"?"этот месяц":"этот сезон"} периоды пока не заданы.</small>`}
+      ${mode==="year"?`<small>Игры и матчи · ${rows.filter(Calendar.isMatch).length} &nbsp; Выходные и отпуска · ${rows.filter(e=>e.type==="off").length}</small>`:""}
+    </section>`;
+  }
 
   function matrix(months,map,preview,visible){
     const year=mode==="year";
@@ -206,8 +281,7 @@ const Season=(()=>{
     month=active.i;
     const data=preview?template():{months:grid(plan),items:S.club.themes};
     const monthly=mode==="month";
-    const events=monthly?(preview?fixtures():Calendar.records()).filter(e=>
-      e.date.startsWith(active.key+"-") && (preview || (belongs(plan,e) && includes(plan,e.date)))):[];
+    const rows=preview?fixtures():events(plan);
     const selected=data.months[month];
     const title=preview?"Шаблон подготовки · 2026":es(caption(plan))+(plan.name?" · "+es(plan.name):"");
     return `<section id="season">
@@ -217,42 +291,90 @@ const Season=(()=>{
       <div class="vh"><div><h2>${title}</h2><div class="sub">${preview?"Предпросмотр. Выберите год и возраст при создании плана.":es(plan.goals)}</div></div>
         <div class="season-tabs">${Object.entries(modes).map(([k,v])=>`<button data-mode="${k}" aria-pressed="${mode===k}">${v}</button>`).join("")}</div></div>
       ${monthly?`<nav class="season-months">${visible.map(({label,i})=>monthButton(i,label)).join("")}</nav>
-        <div class="season-line"><strong>${MON[active.m]} ${active.y} ${selected.period?" · "+es(selected.period):""}</strong>
-        ${preview?"":'<button class="btn sm" data-season="goals">'+ic("edit","i s")+'Период и цели месяца</button>'}</div>
+        <div class="season-line"><strong>${MON[active.m]} ${active.y}</strong>
+        ${preview?"":'<button class="btn sm" data-season="goals">'+ic("edit","i s")+'Цели месяца</button>'}</div>
         ${selected.goals?'<div class="season-goals">'+es(selected.goals)+'</div>':""}`:""}
+      ${preview?"":periodPanel(plan,rows)}
       ${matrix(data.months,Themes.index(data.items),preview,visible)}
       ${!preview?'<small>Нажмите на ячейку, чтобы выбрать темы недели. Учебные недели не меняют даты микроциклов.</small>':""}
-      ${monthly?schedule(events,preview):""}
+      ${monthly?schedule(rows.filter(e=>e.date.startsWith(active.key+"-")),preview):""}
     </section>`;
   }
+  function periodOptions(current=""){
+    return [...new Set(["",...S.club.periods,"Межсезонье",current])].map(name=>
+      `<option value="${es(name)}" ${name===current?"selected":""}>${es(name)||"Не указан"}</option>`).join("");
+  }
+  async function savePeriods(plan,periods,{form,months=plan.months,changed}={}){
+    if(form?.inert || !S.annual.includes(plan))return;
+    const updated={...plan,months:months && cl(months),periods:periods.sort(byDate),upd:Date.now()};
+    syncMonthLabels(updated);
+    const annual=S.annual.map(p=>p===plan?updated:p);
+    if(!await Calendar.commit({...S,annual},form)){
+      const message="Не удалось сохранить изменения. Повторите попытку.";
+      if(form)form.querySelector('[role="alert"]').textContent=message;
+      else toast(message,"err");
+      return;
+    }
+    if(changed && mode==="month" && !overlaps(windowFor(plan),changed))selectDay(plan,changed.from);
+    mclose();
+    render(1);
+  }
   function goals(plan){
-    const source=S,i=month,months=cl(grid(plan)),m=months[i];
-    const periods=new Set(["",...S.club.periods,"Межсезонье",m.period]);
-    modal(`<form id="monthForm"><h3>${slots(plan).find(v=>v.i===i).label}</h3>
-      <label class="f">Период<select class="in" name="period">${[...periods].map(p=>
-        `<option value="${es(p)}" ${p===m.period?"selected":""}>${es(p)||"Не указан"}</option>`).join("")}</select></label>
+    const slot=activeMonth(plan),range=monthRange(plan,slot),periods=periodsOf(plan);
+    const free=!periods.some(r=>overlaps(r,range));
+    const months=cl(grid(plan)),m=months[slot.i];
+    modal(`<form id="monthForm"><h3>${slot.label}</h3>
       <label class="f">Цели месяца<textarea rows="4" name="goals" class="in">${es(m.goals)}</textarea></label>
+      ${free?`<label class="f">Период на весь месяц · ${dates(range)}
+        <select class="in" name="period">${periodOptions()}</select></label>`:""}
       <p role="alert"></p><div class="ma"><button type="button" class="btn gh" data-a="mclose">Отмена</button>
       <button type="submit" class="btn p">Сохранить</button></div></form>`);
     const form=$("#monthForm");
-    form.onsubmit=async ev=>{
+    form.onsubmit=ev=>{
       ev.preventDefault();
-      if(source!==S || form.inert)return;
-      m.period=form.elements.period.value;
+      const name=form.elements.period?.value;
       m.goals=form.elements.goals.value.trim();
-      const upd=Date.now(),annual=S.annual.map(p=>p===plan?{...plan,months,upd}:p);
-      form.inert=true;
-      const ok=await persistDraft({...S,annual,updAll:upd});
-      form.inert=false;
-      if(!ok || source!==S){form.querySelector("p").textContent="Не удалось сохранить цели месяца.";return}
-      S.annual=annual;
-      S.updAll=upd;
-      CB_CLOUD.queue();
-      mclose();
-      render(1);
+      savePeriods(plan,name?[...periods,{id:uid(),name,goals:"",...range}]:periods,{form,months});
+    };
+  }
+  function editPeriod(plan,id){
+    const periods=periodsOf(plan),existing=periods.find(r=>r.id===id);
+    const range=existing || gap(windowFor(plan),periods);
+    if(!range)return;
+    const others=periods.filter(r=>r!==existing);
+    const limits=`type="date" required min="${start(plan)}" max="${end(plan)}"`;
+    modal(`<form id="periodForm"><h3>${existing?"Изменить период":"Новый период"}</h3>
+      <p class="ms">${es(caption(plan))}</p>
+      <label class="f">Период подготовки<select class="in" name="period" required>${periodOptions(existing?.name)}</select></label>
+      <div class="mg"><label class="f">Начало<input class="in" name="from" ${limits} value="${range.from}"></label>
+      <label class="f">Окончание<input class="in" name="to" ${limits} value="${range.to}"></label></div>
+      <p class="ms">Обе даты входят в период. Между периодами можно оставлять свободные дни.</p>
+      <label class="f">Цели периода<textarea rows="3" name="goals" class="in">${es(existing?.goals)}</textarea></label>
+      <p role="alert"></p><div class="ma">
+      ${existing?'<button class="ib dg" type="button" aria-label="Удалить период" data-delete-period>'+ic("trash","i s")+'</button>':""}
+      <button type="button" class="btn gh" data-a="mclose">Отмена</button>
+      <button type="submit" class="btn p">Сохранить</button></div></form>`);
+    const form=$("#periodForm"),fields=form.elements,error=form.querySelector('[role="alert"]');
+    if(existing)form.querySelector("[data-delete-period]").onclick=()=>conf("Удалить период?",
+      existing.name+" · "+dates(existing)+". Цели месяца и события календаря сохранятся.","Удалить",
+      ()=>savePeriods(plan,others));
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      const record={id:existing?.id || uid(),name:fields.period.value,goals:fields.goals.value.trim(),
+        from:fields.from.value,to:fields.to.value};
+      if(record.from>record.to){error.textContent="Окончание не может быть раньше начала.";return}
+      const conflict=others.find(r=>overlaps(r,record));
+      if(conflict){error.textContent="Пересечение с периодом «"+conflict.name+"» ("+dates(conflict)+"). Измените даты.";return}
+      savePeriods(plan,[...others,record],{form,changed:record});
     };
   }
   document.addEventListener("click",ev=>{
+    const link=ev.target.closest("#schedule a[data-season-day]");
+    if(link){
+      const plan=S.annual.find(p=>p.id===link.dataset.plan);
+      if(plan)selectDay(plan,link.dataset.seasonDay);
+      return;
+    }
     const button=ev.target.closest("#season button");
     if(!button)return;
     const {mode:tab,month:index,season,slot,week,kind}=button.dataset;
@@ -263,9 +385,10 @@ const Season=(()=>{
     const plan=S.annual.find(p=>p.id===rt().id);
     if(!plan)return;
     if(season==="goals")return goals(plan);
+    if(season==="period")return editPeriod(plan,button.dataset.period);
+    if(season==="calendar")return Calendar.openSeason(plan,windowFor(plan).from);
     if(season==="add"){
-      const day=slots(plan).find(v=>v.i===month).key+"-01";
-      return Calendar.edit(null,day<start(plan)?start(plan):day,plan.age,plan.teamId);
+      return Calendar.edit(null,windowFor(plan).from,plan.age,plan.teamId);
     }
     if(slot!==undefined){
       focusWeek=Number(week);
@@ -274,5 +397,6 @@ const Season=(()=>{
         title:MON[slot%12]+" · Неделя "+(+week+1)});
     }
   });
-  return {fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks};
+  return {fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks,
+    periodsOf,validPeriods,dates,periodColor,includes,belongs};
 })();

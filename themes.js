@@ -288,6 +288,7 @@ var Themes=(()=>{
       (!a.teamId || state.club.planTeams?.some(t=>t.id===a.teamId)) &&
       ((a.from===undefined && a.to===undefined) || (validDay(a.from) && validDay(a.to) &&
         a.from<=a.to && ym(a.from).y===a.year && ym(a.to).y<=a.year+1)) &&
+      Season.validPeriods(a,validDay) &&
       [a.name,a.goals].every(value=>value===undefined || typeof value==="string") &&
       (a.months===undefined || (Array.isArray(a.months) && [12,24].includes(a.months.length) &&
         a.months.every(m=>isRecord(m) && typeof m.goals==="string" && typeof m.period==="string" &&

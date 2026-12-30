@@ -10,7 +10,7 @@ const Calendar=(()=>{
   };
   const statuses={plan:"Запланировано",done:"Проведено",cancel:"Отменено",unknown:"Без статуса"};
   const periods={month:"Месяц",week:"Неделя",day:"День",year:"Год"};
-  const state={date:td(),period:"month",view:"grid",age:"",type:"",status:""};
+  const state={date:td(),period:"month",view:"grid",age:"",teamId:"",type:"",status:""};
   const dateOK=s=>typeof s==="string" && /^\d{4}-\d\d-\d\d$/.test(s) && microDate(s,0)===s;
   const navigable=s=>dateOK(s) && s>="1001-01-01" && s<="9998-12-31";
   const isMatch=e=>e.type==="game" || e.type==="match";
@@ -36,6 +36,35 @@ const Calendar=(()=>{
   const options=(values,current)=>Object.entries(values).map(([v,n])=>
     `<option value="${es(v)}" ${v===current?"selected":""}>${es(n)}</option>`).join("");
   const names=a=>Object.fromEntries(a.map(v=>[v,v]));
+  const teamNames=()=>Object.fromEntries(Season.teams().map(t=>[t.id,t.name]));
+  function openSeason(plan,date){
+    Object.assign(state,{date,period:"month",view:"grid",teamId:plan.teamId || "",
+      age:plan.teamId || plan.age==="Все возрасты"?"":plan.age,type:"",status:""});
+    location.hash="calendar";
+  }
+  // Именованные события принадлежат команде. Общие сверяем с её возрастом на дату события.
+  function forTeam(e){
+    if(!state.teamId)return true;
+    if(e.teamId)return e.teamId===state.teamId;
+    return S.annual.some(p=>p.teamId===state.teamId && Season.includes(p,e.date) && Season.belongs(p,e));
+  }
+  function seasonPeriods(start,end){
+    const {teamId,age}=state;
+    return S.annual.filter(p=>(!teamId || p.teamId===teamId) && (!age || p.age===age || p.age==="Все возрасты"))
+      .flatMap(plan=>Season.periodsOf(plan).filter(r=>r.from<end && r.to>=start).map(r=>{
+        const label=[Season.teamName(plan.teamId),plan.age,r.name].filter(Boolean).join(" · ");
+        return {...r,label,planId:plan.id,color:Season.periodColor(r)};
+      })).sort((a,b)=>a.from.localeCompare(b.from));
+  }
+  function periodLinks(ranges,start){
+    if(!ranges.length)return "";
+    return `<section class="period-list cal-periods" aria-label="Периоды сезона">${ranges.map(r=>`
+      <a class="period-item" href="#annual/${r.planId}" data-plan="${r.planId}" data-season-day="${r.from<start?start:r.from}"
+         style="--period-color:var(--${r.color})">
+        <span>${Season.dates(r)} ${ic("chevron","i s")}</span><b>${es(r.label)}</b>
+        ${r.goals?`<small>${es(r.goals)}</small>`:""}
+      </a>`).join("")}</section>`;
+  }
   const firstDay=s=>s.slice(0,7)+"-01";
   function shiftMonth(date,n){
     const first=new Date(firstDay(date)+"T12:00:00");
@@ -64,7 +93,7 @@ const Calendar=(()=>{
       <small>${es([e.age,Season.teamName(e.teamId),e.session,wide?types[e.type]:"",e.subject===name(e)?"":e.subject,e.place].filter(Boolean).join(" · "))}</small></span>
       ${wide?`<span>${statuses[status]}</span>`:""}</button>`;
   }
-  function grid(items,start,end){
+  function grid(items,start,end,ranges){
     if(state.period==="year"){
       return '<div class="cal-year">'+MON.map((month,i)=>{
         const date=shiftMonth(start,i),rows=items.filter(e=>e.date.startsWith(date.slice(0,7)));
@@ -79,19 +108,26 @@ const Calendar=(()=>{
     for(let day=from;day<until;day=microDate(day,1)){
       const rows=items.filter(e=>e.date===day);
       const n=state.period==="month"?3:rows.length;
+      const marks=ranges.filter(r=>day>=r.from && day<=r.to).map(r=>
+        `<span class="cal-period${day===r.from?" first":""}${day===r.to?" last":""}" role="img"
+          style="--period-color:var(--${r.color})" title="${es(r.label)} · ${Season.dates(r)}"
+          aria-label="${es(r.label)} · ${Season.dates(r)}"></span>`).join("");
       html+=`<div class="cal-day ${day<start || day>=end?"outside":""} ${day===td()?"today":""}" data-day="${day}">
         <div><button data-cal="day" title="Открыть день">${Number(day.slice(-2))}</button>
         <button data-cal="new" aria-label="Добавить на ${sd(day)}">+</button></div>
+        ${marks}
         ${rows.slice(0,n).map(e=>eventButton(e)).join("")}
         ${rows.length>n?`<button class="cal-more" data-cal="day">Ещё ${rows.length-n}</button>`:""}</div>`;
     }
     return '<div class="cal-grid '+state.period+'">'+html+'</div>';
   }
   function view(){
-    const {date,period,age,type,status,view}=state;
+    if(state.teamId && !Season.teamName(state.teamId))state.teamId="";
+    const {date,period,age,teamId,type,status,view}=state;
     const {start,end}=range(),all=records();
-    const ages=[...new Set([...S.club.ages,...all.map(e=>e.age)].filter(Boolean))];
-    const visible=all.filter(e=>(!age || e.age===age) && (!status || e.eventStatus===status) &&
+    const ranges=seasonPeriods(start,end);
+    const ages=[...new Set([...S.club.ages,...all.map(e=>e.age),...S.annual.map(p=>p.age)].filter(Boolean))];
+    const visible=all.filter(e=>forTeam(e) && (!age || e.age===age) && (!status || e.eventStatus===status) &&
       (!type || e.type===type));
     const rows=visible.filter(e=>e.date>=start && e.date<end);
     const label=period==="year"?date.slice(0,4):period==="week"?sd(start)+" — "+sd(microDate(end,-1)):
@@ -107,10 +143,12 @@ const Calendar=(()=>{
         <select class="in" data-calendar="period" aria-label="Период">${options(periods,period)}</select></div></div>
       <div class="cal-filters">${Object.entries({"":"Все",...types}).map(([k,v])=>`<button class="chip ${type===k?"on":""}" data-cal="filter" data-value="${k}">${k?`<i class="${k}"></i>`:""}${v}</button>`).join("")}
       <select class="in" data-calendar="age" aria-label="Возраст">${options({"":"Все возрасты",...names(ages)},age)}</select>
+      ${Season.teams().length?`<select class="in" data-calendar="teamId" aria-label="Команда">${options({"":"Все команды",...teamNames()},teamId)}</select>`:""}
       <select class="in" data-calendar="status" aria-label="Статус">${options({"":"Все статусы",...statuses},status)}</select>
       <span>Событий · ${rows.length}</span></div>
+      ${periodLinks(ranges,start)}
       ${list?'<div class="cal-list">'+(rows.map(e=>eventButton(e,true)).join("") || '<p class="topic-muted">Нет событий по выбранным условиям</p>')+'</div>':
-        grid(period==="month"?visible:rows,start,end)}</section>`;
+        grid(period==="month"?visible:rows,start,end,ranges)}</section>`;
   }
 
 
@@ -135,8 +173,10 @@ const Calendar=(()=>{
   function edit(e,day,cycleAge,teamId){
     const source=S,match=rt().p==="matches";
     const type=e?.type || (match || cycleAge?"match":state.type || "training");
-    const ages=[...new Set([...S.club.ages,e?.age,cycleAge].filter(Boolean))];
-    const age=e?.age || cycleAge || (!match && state.age) || (ages.includes("U12")?"U12":ages[0]);
+    if(!e && rt().p==="calendar")teamId=state.teamId;
+    const teamAge=teamId && S.annual.find(p=>p.teamId===teamId && Season.includes(p,day || state.date))?.age;
+    const ages=[...new Set([...S.club.ages,e?.age,cycleAge,teamAge].filter(Boolean))];
+    const age=e?.age || cycleAge || teamAge || (!match && state.age) || (ages.includes("U12")?"U12":ages[0]);
     modal(`<form id="calForm"><h3>${e?"Событие календаря":"Новое событие"}</h3>
       <div class="mg"><label>Тип<select class="in" name="type" ${e?"disabled":""}>${options(match?{match:types.match,game:types.game}:types,type)}</select></label>
       <label>Вид<select class="in" name="subject"></select></label>
@@ -144,7 +184,7 @@ const Calendar=(()=>{
       <label>Дата<input class="in" type="date" name="date" required min="1001-01-01" max="9998-12-31" value="${e?.date || day || state.date}"></label>
       <label>Время<input class="in" name="time" placeholder="15:30 – 17:00" value="${es(e?.time)}"></label>
       <label>Возраст<select class="in" name="age">${options(names(ages.length?ages:["Все возрасты"]),age)}</select></label>
-      ${Season.teams().length?`<label>Команда<select class="in" name="teamId">${options({"":"Все команды возраста",...Object.fromEntries(Season.teams().map(t=>[t.id,t.name]))},e?.teamId || teamId)}</select></label>`:""}
+      ${Season.teams().length?`<label>Команда<select class="in" name="teamId">${options({"":"Все команды возраста",...teamNames()},e?.teamId || teamId)}</select></label>`:""}
       <label>Статус<select class="in" name="eventStatus">${options(statuses,e?.eventStatus || "plan")}</select></label>
       <label class="cal-wide">Место<input class="in" name="place" list="calPlaces" value="${es(e?.place)}"></label>
       <datalist id="calPlaces">${options(names(S.club.places))}</datalist>
@@ -206,6 +246,7 @@ const Calendar=(()=>{
       if(!await commit(next,form))return;
       state.date=data.date;
       if(state.age && state.age!==data.age)state.age="";
+      if(!forTeam(data))state.teamId="";
       if(state.type!==data.type)state.type="";
       if(state.status!==data.eventStatus)state.status="";
       mclose();
@@ -268,5 +309,5 @@ const Calendar=(()=>{
     const items=records().filter(e=>applies(m,e));
     return m.days.map(day=>items.filter(e=>e.date===day.date));
   }
-  return {view,valid,validDoc,week,applies,isMatch,types,statuses,subjects,edit,name,records,key,commit};
+  return {view,valid,validDoc,week,applies,isMatch,types,statuses,subjects,edit,name,records,key,commit,openSeason};
 })();
