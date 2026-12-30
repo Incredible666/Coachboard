@@ -129,9 +129,10 @@ m.weekNo=Math.max(1,(Number(m.weekNo)||1)+Math.sign(+el.dataset.v));
 Cycles.redatePlan(m,nextFrom);toast("Микроцикл сдвинут");return}
 if(a==="mesAddCards" && d)return Meso.addMissing(d);
 if(a==="compareSession")return Sessions.compare(S.docs.find(x=>x.id===id));
-if(["mesTopics","mesDay","mesEvent","mesMicro","mesSample"].includes(a)){
+if(["mesRegime","mesTopics","mesDay","mesEvent","mesMicro","mesSample"].includes(a)){
   const block=S.meso.find(x=>x.id===id),j=el.dataset.j===undefined?undefined:Number(el.dataset.j);
   if(!block)return;
+  if(a==="mesRegime")return Meso.chooseRegime(block,i,el);
   if(a==="mesTopics")return Meso.openTopics(block,i,j,el.dataset.field);
   if(a==="mesDay")return Meso.editDay(block,i,j);
   if(a==="mesEvent")return Calendar.edit(null,microDate(block.from,i*7+j),block.age,block.teamId);

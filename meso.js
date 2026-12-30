@@ -18,16 +18,77 @@ const Meso=(()=>{
   const blocked=events=>events.some(e=>e.type==="off" || Calendar.isMatch(e)) && !events.some(e=>e.type==="training");
   const titles=(x,map)=>Themes.selected(x,map).map(t=>Themes.caption(t,map)).join("; ");
   const text=(...values)=>[...new Set(values.filter(Boolean))].join(" · ");
-  // focus сохраняет ручную тему из прежних планов. У каждого поля свой выбор из справочника.
+  // focus сохраняет ручную тему из прежних планов. Режим нагрузки хранится отдельно от тем.
   const weekLabels={focus:"Тема недели",regime:"Режим нагрузки",principle:"Принцип"};
   function weekValue(w,key,map=Themes.index(S.club.themes)){
-    const ref=key==="focus"?w:w[key+"Topics"];
-    return text(w[key],ref && titles(ref,map));
+    if(key==="regime")return w.regime || defaultRegimes[0];
+    if(key==="focus")return text(w.focus,titles(w,map));
+    const chosen=Themes.selected(w.principleTopics || {},map).map(t=>t.parentId==="principles"?t.name:Themes.caption(t,map));
+    return text(w.principle,chosen.join("; "));
   }
   function writeWeek(w,key,value){
     w[key]=value;
     if(key==="focus")w.themeIds=[];
-    else if(key==="regime" || key==="principle")delete w[key+"Topics"];
+    else if(key==="principle")delete w.principleTopics;
+  }
+  function regimes(){
+    const choices=new Map();
+    for(const entry of [...defaultRegimes,...S.club.regimes]){
+      const key=Themes.fold(entry);
+      if(key && !choices.has(key))choices.set(key,Themes.clean(entry));
+    }
+    return [...choices.values()];
+  }
+  function regimeField(value,attrs,binding){
+    const choice=v=>`<button type="button" data-a="mesRegime" ${attrs} data-value="${es(v)}"
+      aria-pressed="${v===value}">${es(v)}${v===value?ic("check","i s"):""}</button>`;
+    return `<div class="week-field regime"><div><b>Режим нагрузки</b></div>
+      <details class="regime-menu" name="week-regime">
+        <summary ${binding}>${es(value)}${ic("chevron","i s")}</summary>
+        <div>${regimes().map(choice).join("")}
+          <button type="button" data-a="mesRegime" ${attrs}>${ic("plus","i s")}Добавить свой режим</button>
+        </div>
+      </details></div>`;
+  }
+  document.addEventListener("click",ev=>{
+    for(const menu of $$(".regime-menu[open]"))if(!menu.contains(ev.target))menu.open=false;
+  });
+  document.addEventListener("keydown",ev=>{
+    if(ev.key!=="Escape")return;
+    const menu=$(".regime-menu[open]");
+    if(menu){menu.open=false;menu.querySelector("summary").focus()}
+  });
+  function chooseRegime(m,i,button){
+    const menu=button.closest("details"),choices=regimes();
+    menu.open=false;
+    const saveChoice=async (name,form)=>{
+      if(!S.meso.includes(m) || form?.inert)return;
+      const weeks=m.weeks.slice();
+      weeks[i]={...weeks[i],regime:name};
+      const meso=S.meso.map(x=>x===m?{...m,weeks,upd:Date.now()}:x);
+      const club=form?{...S.club,regimes:[...choices,name]}:S.club;
+      if(!await Calendar.commit({...S,club,meso},form)){
+        toast("Не удалось сохранить режим. Повторите попытку.","err");return;
+      }
+      if(form)mclose();
+      render(1);
+    };
+    if(button.dataset.value!==undefined)return saveChoice(button.dataset.value);
+    modal(`<form id="regimeForm"><h3>Добавить свой режим</h3>
+      <label class="f">Название режима<input class="in" name="regime" required maxlength="80"></label>
+      <p class="topic-error" role="alert"></p>
+      <div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button>
+      <button type="submit" class="btn p">Добавить и выбрать</button></div></form>`);
+    const form=$("#regimeForm"),field=form.elements.regime;
+    field.focus();
+    form.onsubmit=ev=>{
+      ev.preventDefault();
+      const name=Themes.clean(field.value);
+      const error=form.querySelector("[role=alert]");
+      if(!name){error.textContent="Введите название режима.";return}
+      if(choices.some(v=>Themes.fold(v)===Themes.fold(name))){error.textContent="Такой режим уже есть в списке.";return}
+      saveChoice(name,form);
+    };
   }
   function suggested(ids,date){
     const cards=S.ex.filter(c=>c.themeIds?.some(id=>ids.includes(id)))
@@ -65,8 +126,8 @@ const Meso=(()=>{
     const schedule=Calendar.records().filter(e=>Calendar.applies(m,e) && e.eventStatus!=="cancel");
     m.weeks.forEach((w,i)=>{
       if(!w.themeIds?.length && !w.focus)w.themeIds=[patterns[(1+i*3)%patterns.length][0]];
-      if(!weekValue(w,"regime",map))w.regime=S.club.regimes[0];
-      if(!weekValue(w,"principle",map))w.principle=map.get(i%2?"initiative":"communication").name;
+      w.regime ||= defaultRegimes[0];
+      if(!weekValue(w,"principle",map))w.principle=Themes.principleNames[i%Themes.principleNames.length];
       dates(m,i).forEach((date,j)=>{
         if(blocked(schedule.filter(e=>e.date===date)))return;
         const day=ensure(w,j);
@@ -156,13 +217,14 @@ const Meso=(()=>{
     if(j!==undefined){
       const record=ensure(w,j);
       delete record.sample;
-      return TopicUI.open("meso",m.id,null,null,{weeks,record,title:"Темы на "+sd(microDate(m.from,7*i+j))});
+      return TopicUI.open("meso",m.id,null,null,{weeks,record,defaults:[...w.themeIds || [],...m.themeIds],title:"Темы на "+sd(microDate(m.from,7*i+j))});
     }
-    const record=field==="focus"?w:(w[field+"Topics"] ||= {themeIds:[]});
+    const principle=field==="principle";
+    const record=principle?(w.principleTopics ||= {themeIds:[]}):w;
     record.themeIds ||= [];
     const prev=record.themeIds.join(",");
-    const kind={regime:"physical",principle:"theory"}[field];
-    TopicUI.open("meso",m.id,record.themeIds.length?null:kind,null,{
+    TopicUI.open("meso",m.id,principle?"theory":null,null,{
+      folder:principle?"principles":null,defaults:m.themeIds,
       weeks,record,title:weekLabels[field],onPick(ids){if(ids.length && ids.join(",")!==prev)w[field]=""}
     });
   }
@@ -255,13 +317,11 @@ const Meso=(()=>{
       const field=key=>{
         const label=weekLabels[key],value=weekValue(w,key,map);
         const binding=`class="in" data-b="${b+key}" aria-label="${label}"`;
-        const list="regimes-"+i;
+        if(key==="regime")return regimeField(value,attrs,binding);
         return `<div class="week-field ${key}">
           <div><b>${label}</b><button data-a="mesTopics" ${attrs} data-field="${key}"
             aria-label="${label} из библиотеки тем">${ic("lib","i s")} Из тем</button></div>
-          ${key==="regime"?`<input ${binding} list="${list}" value="${es(value)}" placeholder="Выберите режим">
-            <datalist id="${list}">${S.club.regimes.map(v=>option(v,v)).join("")}</datalist>`:
-            `<textarea ${binding} rows="2" placeholder="Выберите тему или впишите текст">${es(value)}</textarea>`}
+          <textarea ${binding} rows="2" placeholder="Выберите тему или впишите текст">${es(value)}</textarea>
         </div>`;
       };
       const heads=days.map(date=>`<th scope="col">${microWeekday(date)} · ${sd(date).slice(0,5)}</th>`).join("");
@@ -334,7 +394,7 @@ const Meso=(()=>{
       if(sessions.length>1)day.second=blankDay();
       daySessions(day).forEach((s,l)=>{
         const e=sessions[l];
-        s.nature=weekValue(w,"regime",map) || "–";
+        s.nature=weekValue(w,"regime",map);
         s.magnitude=w.load || "–";
         if(!l){s.tasks=tasks.join("\n");s.pre=info.extra || ""}
         if(e)Object.assign(s,{docId:e.id,place:e.place,time:e.time,subject:e.subject});
@@ -349,5 +409,5 @@ const Meso=(()=>{
     micro.themeIds=[...new Set([...micro.themeIds,...m.themeIds,...[...linked].flatMap(i=>weeks[i].themeIds || [])])];
     return S.meso.map(o=>o===m?{...m,weeks,upd:Date.now()}:o);
   }
-  return {fillCards,addMissing,weekValue,writeWeek,hint,openTopics,editDay,grid,populate,connect,dates,match};
+  return {fillCards,addMissing,chooseRegime,weekValue,writeWeek,hint,openTopics,editDay,grid,populate,connect,dates,match};
 })();

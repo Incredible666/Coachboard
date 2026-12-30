@@ -157,7 +157,7 @@ var TopicUI=(()=>{
     let recent=settings.recentTopics || [];
     const session=context?Themes.taskOrder(context.d).flatMap(k=>context.d.themeIds.filter(id=>map.get(id).kind===k)):[];
     const shortcuts={...(session.length?{session:"Из ТЗ"}:{}),favorite:"Избранные",recent:"Недавние"};
-    let shortcut=session.length?"session":"";
+
     const picked=new Set(target?.themeIds || []);
     const sessionTasks=list==="docs" || (list==="draft" && target.topicList==="docs");
     // У задач ТЗ перемещаем тему только внутри её вида подготовки.
@@ -168,9 +168,6 @@ var TopicUI=(()=>{
       }
       return -1;
     }
-    const first=[...picked].map(id=>map.get(id)).find(t=>!t.archived && (!initialKind || t.kind===initialKind));
-    let kind=initialKind || first?.kind || "tactical",folder=first?.parentId || null;
-    let ball="",filters={...detail(first)};
     const children=new Map();
     function register(t){
       if(t.archived)return;
@@ -181,6 +178,16 @@ var TopicUI=(()=>{
     function branch(t){
       return (children.get(t.id) || []).length>0;
     }
+    // Сначала учитываем назначение поля, затем выбор в нём и темы родительского плана.
+    // Подсказка открывает нужную ветку, но не отмечает темы за тренера.
+    const requested=map.get(slot?.folder);
+    const candidates=[...picked,...slot?.defaults || []].map(id=>map.get(id))
+      .filter(t=>t && !t.archived && (!initialKind || t.kind===initialKind));
+    const first=candidates[0];
+    let kind=requested?.kind || initialKind || first?.kind || "tactical";
+    let folder=requested?.id || (first && branch(first) && !detail(first)?first.id:first?.parentId || null);
+    let ball="",filters=folder===first?.parentId?{...detail(first)}:{};
+    let shortcut=session.length && !first?"session":"";
     function trail(t){
       return Themes.path(t,map).map(n=>n.name).join(" › ");
     }
@@ -266,7 +273,7 @@ var TopicUI=(()=>{
         for(const child of children.get(node.id) || [])collect(child);
       }
       roots.forEach(collect);
-      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.meso.flatMap(m=>m.weeks.flatMap(w=>[w,w.regimeTopics,w.principleTopics,...w.days || []].filter(Boolean))),...S.annual,...S.annual.flatMap(Season.weeks)];
+      const records=[...S.docs,...S.docs.flatMap(d=>d.cards),...S.ex,...S.micro,...S.meso,...S.meso.flatMap(m=>m.weeks.flatMap(w=>[w,w.principleTopics,...w.days || []].filter(Boolean))),...S.annual,...S.annual.flatMap(Season.weeks)];
       const used=new Set();
       for(const record of records)for(const topic of Themes.selected(record,map)){
         if(ids.has(topic.id))for(const parent of Themes.path(topic,map))used.add(parent.id);
@@ -305,7 +312,7 @@ var TopicUI=(()=>{
         '<label>'+check+title+badge(t.ball)+'</label>';
       const favorite='<button class="ib topic-star" data-cmd="favorite" data-key="'+t.id+'" aria-pressed="'+favorites.has(t.id)+
         '" aria-label="Избранное · '+es(name)+'" title="Избранное">'+(favorites.has(t.id)?"★":"☆")+'</button>';
-      const remove=Themes.builtin.has(t.id) || t.parts?"":'<button class="ib dg" data-cmd="delete" data-key="'+t.id+
+      const remove=Themes.builtin.has(t.id) || t.parts || !map.has(t.id)?"":'<button class="ib dg" data-cmd="delete" data-key="'+t.id+
         '" title="Удалить тему" aria-label="Удалить тему · '+es(name)+'">'+ic("trash","i s")+'</button>';
       return '<div class="topic-row">'+main+favorite+
         '<button class="ib" data-cmd="child" data-key="'+t.id+'" title="Добавить подтему" aria-label="Добавить подтему к '+es(name)+'">'+ic("plus","i s")+'</button>'+remove+'</div>';
@@ -336,6 +343,12 @@ var TopicUI=(()=>{
     function draw(){
       preview=[];
       const query=fold(search.value);
+      // В новом клубе принципы из шаблона доступны и в поиске.
+      // Сохраняем их в справочнике только при выборе.
+      if(requested?.id==="principles" && (folder===requested.id || query) && !ball){
+        preview=Themes.principleNames.filter(name=>!items.some(t=>t.parentId===requested.id && fold(t.name)===fold(name)))
+          .map(name=>({id:"custom-"+uid(),name,kind:requested.kind,parentId:requested.id,ball:""}));
+      }
       controls.parentNode.scrollTop=0;
       $("#topicKinds").innerHTML=Object.entries({...shortcuts,...kinds}).map(([k,title])=>
         '<button data-cmd="kind" data-key="'+k+'" aria-pressed="'+(k===(shortcut || kind) && !query)+'">'+title+'</button>').join("");
@@ -348,7 +361,7 @@ var TopicUI=(()=>{
       let rows;
       if(query){
         const words=query.split(" ");
-        rows=items.filter(t=>{
+        rows=items.concat(preview).filter(t=>{
           if(t.archived || (ball && t.ball!==ball))return false;
           const text=Themes.searchText(t,map);
           return words.every(w=>text.includes(w));
@@ -365,6 +378,7 @@ var TopicUI=(()=>{
         }
         rows=(children.get(folder) || []).filter(t=>t.kind===kind && (!ball || visible.has(t.id)));
         rows=controlsFor(rows);
+        if(folder==="principles")rows=rows.concat(preview);
       }
       results.innerHTML=rows.map(t=>row(t,!!query || !!shortcut)).join("") || '<p class="topic-muted">Тем не найдено</p>';
       if(!query && !shortcut && ["attack","defence"].includes(folder) && detail(rows[0])){

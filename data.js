@@ -7,6 +7,7 @@
 
 // Версия данных независима от версии хранилищ IndexedDB.
 var DATA_VERSION=10;
+const defaultRegimes=["Развивающий","Поддерживающий"];
 
 /* ---------- СПРАВОЧНИКИ БЛАНКА ---------- */
 var PAR=[["key","Key Players"],["phase","Фаза игры"],["total","Общее время"],["series","Серии"],["reps","Повторы"],["pause","Паузы"],["pchar","Х-р паузы"],["vol","Объем (м)"],["int","Инт-ть (1-5)"]];
@@ -46,7 +47,7 @@ function newMicro(){
   return cycle;
 }
 function blankWeek(index){
-  return {name:"Неделя "+(index+1),focus:"",regime:"",principle:"",microId:null};
+  return {name:"Неделя "+(index+1),focus:"",regime:defaultRegimes[0],principle:"",microId:null};
 }
 function periodWeeks(from,to){
   return Math.ceil(((Date.parse(to)-Date.parse(from))/86400000+1)/7);
@@ -131,7 +132,7 @@ days:[["2026-11-23","MD-4","Развивающий","Салют 1/2","15:30 – 
 return{date:a[0],wd:WD[i],md:a[1],nature:a[2],place:a[3],time:a[4],pre:a[5],magnitude:a[6],volume:a[7],theory:a[8],tasks:a[9],docId:null}})};
 [d1,d2].forEach(function(d){mi.days.forEach(function(x){if(x.date==d.date&&!x.docId)x.docId=d.id})});
 var me=newMeso(["U12"]);me.name="Декабрь · соревновательный";me.from="2026-11-30";me.to="2026-12-27";me.goals="Стабильность владения под давлением, реализация моментов";me.weeks.length=4;me.weeks[0].microId=mi.id;
-var state={v:DATA_VERSION,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:["Развивающий","Поддерживающий","Восстановительный","Игровой"],periods:["Соревновательный","Подготовительный","Переходный"]},
+var state={v:DATA_VERSION,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:defaultRegimes.slice(),weeklyRegimes:true,periods:["Соревновательный","Подготовительный","Переходный"]},
 players:ps,docs:[d1,d2],micro:[mi],meso:[me],ex:[c1,c2,c3,c4].map(function(c){var e=cl(c);e.id=uid();e.name=c.title+" · "+c.desc.split("\n")[0];return e}),views:[],set:{theme:"dark"}};
 Themes.normalize(state);
 return state}

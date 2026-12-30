@@ -1042,6 +1042,15 @@ body:has(#priorities[open]){overflow:hidden}
 .week-field>div,.exercise-tools,.meso-copy{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 .week-field>div{justify-content:space-between;font-size:13px}
 .week-field button{display:inline-flex;align-items:center;gap:5px;padding:5px 8px;color:var(--li);background:var(--s2);border-radius:8px}
+.regime-menu{position:relative;min-width:0}
+.regime-menu summary.in,.regime-menu button{display:flex;align-items:center;justify-content:space-between;gap:8px;cursor:pointer;min-height:42px;width:100%;list-style:none;overflow-wrap:anywhere;text-align:left}
+.regime-menu summary::-webkit-details-marker{display:none}
+.regime-menu summary .i{transform:rotate(90deg)}
+.regime-menu[open] summary .i{transform:rotate(-90deg)}
+.regime-menu>div{position:absolute;z-index:5;top:calc(100% + 4px);width:100%;max-height:40vh;overflow:auto;background:var(--sf);border:1px solid var(--l2);border-radius:12px;padding:4px;box-shadow:var(--sh)}
+.regime-menu button{font-size:14px;color:var(--ch);background:transparent;padding:9px 12px}
+.regime-menu button:hover,.regime-menu button[aria-pressed=true]{color:var(--li);background:var(--s3)}
+.regime-menu button:last-child{justify-content:flex-start;border-top:1px solid var(--ln);color:var(--li);font-weight:600}
 .week-field textarea.in{min-height:42px;height:42px;field-sizing:content;resize:vertical}
 .week-field textarea.in:is(:focus,:not(:placeholder-shown)){height:auto}
 .week-pair{display:grid;grid-template-columns:1fr 1fr}

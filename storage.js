@@ -110,6 +110,14 @@ function normState(p){
   }
   if(!isRecord(p.set) || !isRecord(p.club) ||
      !["ages","places","loads","regimes","periods"].every(k=>Array.isArray(p.club[k])))return null;
+  if(!p.club.regimes.every(v=>typeof v==="string"))return null;
+  // Прежде в заводском списке также были два характера занятия.
+  // Они остаются в NAT и в заполненных неделях. Пользовательские списки сохраняем.
+  if(!p.club.weeklyRegimes){
+    const legacy=[...defaultRegimes,"Восстановительный","Игровой"];
+    if(legacy.every((v,i)=>p.club.regimes[i]===v))p.club.regimes.splice(2,2);
+    p.club.weeklyRegimes=true;
+  }
   if(!validCollection(p.docs,validDoc) || !validCollection(p.ex,validCard) ||
      !validCollection(p.players) || !validCollection(p.views,v=>typeof v.q==="string") ||
      !validCollection(p.micro,validMicro) || !validCollection(p.meso,validMeso))return null;

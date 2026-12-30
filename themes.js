@@ -8,6 +8,7 @@ var Themes=(()=>{
   };
   const labels={docs:"Темы занятия",micro:"Темы микроцикла",meso:"Темы мезоцикла",
     annual:"Темы годового плана",draft:"Темы занятия",catalog:"Справочник тем",card:"Темы упражнения",ex:"Темы упражнения"};
+  const principleNames=["Направление","Момент","Скорость","Позиция"];
   const base=[], facets=new Map();
   function add(id,kind,name,parentId=null,ball=""){
     base.push({id,kind,name,parentId,ball});
@@ -303,9 +304,16 @@ var Themes=(()=>{
     for(const m of state.meso){
       for(const w of m.weeks){
         if(w.themeIds!==undefined && !references(w,map))return false;
-        for(const ref of [w.regimeTopics,w.principleTopics]){
-          if(ref!==undefined && (!isRecord(ref) || !references(ref,map)))return false;
+        if(w.principleTopics!==undefined && (!isRecord(w.principleTopics) || !references(w.principleTopics,map)))return false;
+        if(w.regimeTopics!==undefined){
+          // В ранних планах режим мог ссылаться на темы. Сохраняем видимую подпись.
+          if(!isRecord(w.regimeTopics) || !references(w.regimeTopics,map))return false;
+          const old=selected(w.regimeTopics,map).map(t=>caption(t,map)).join("; ");
+          w.regime=[...new Set([w.regime,old].filter(Boolean))].join(" · ");
+          delete w.regimeTopics;
         }
+        if(w.regime!=null && typeof w.regime!=="string")return false;
+        if(!w.regime?.trim())w.regime=defaultRegimes[0];
         for(const day of w.days || [])if(!references(day,map))return false;
       }
     }
@@ -323,7 +331,7 @@ var Themes=(()=>{
   function exportDocs(docs){
     return {format:"cb.docs",v:DATA_VERSION,docs,themes:usedThemes([...docs,...docs.flatMap(d=>d.cards)])};
   }
-  return {kinds,labels,facets,fieldKeys,fieldNames,finishZone,detail,variantName,builtin,index,fold,clean,same,path,caption,searchText,selected,grouped,withTopics,taskLines,
+  return {kinds,labels,principleNames,facets,fieldKeys,fieldNames,finishZone,detail,variantName,builtin,index,fold,clean,same,path,caption,searchText,selected,grouped,withTopics,taskLines,
     microGoals,taskOrder,normalize,exportDocs,usedThemes,importLib:(extras,ex)=>merge(S.club.themes,extras,[],true,ex),
     importDocs:(extras,docs)=>merge(S.club.themes,extras,docs,true)};
 })();

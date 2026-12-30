@@ -224,7 +224,7 @@ addEventListener("hashchange",function(){if(S)render()});
 /* ---------- СОЗДАНИЕ ЗАНЯТИЯ ---------- */
 function mkDoc(date,age,md,load,tasks,place,time){var c=S.club,
 n={id:uid(),type:"training",eventStatus:"plan",subject:"Поле",themeIds:[],prepTasks:{},taskFormat:1,date:date,age:age,stage:"Тренировочный",time:time||"15:30 – 17:00",place:place||c.places[0],club:c.name,
-coaches:"Безумов Е.С.\nМусагалиев Д.Р.\nКуфин Д.В.",load:load||"Высокая",regime:c.regimes[0],vol:"",md:md||"MD",
+coaches:"Безумов Е.С.\nМусагалиев Д.Р.\nКуфин Д.В.",load:load||"Высокая",regime:defaultRegimes[0],vol:"",md:md||"MD",
 gk:String(S.players.filter(function(x){return x.gk}).length),field:String(S.players.filter(function(x){return!x.gk}).length),period:c.periods[0],
 tasks:[],
 roster:S.players.map(function(x){return{pid:x.id,name:x.name,gk:x.gk,was:true,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false}}),

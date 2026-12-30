@@ -41,8 +41,7 @@ const Season=(()=>{
       weight=topic("physical","ФДН с отягощением",gpp);
     const drive=mind("Спортивная агрессивность"),support=mind("Взаимопомощь"),
       effort=mind("Самоотдача"),predict=mind("Антиципация"),purpose=mind("Целеустремлённость");
-    const direction=principle("Направление"),moment=principle("Момент"),
-      pace=principle("Скорость"),position=principle("Позиция");
+    const [direction,moment,pace,position]=Themes.principleNames.map(principle);
     // В каждой паре первая строка относится к неделям 1–2, вторая к 3–4.
     const pairs=[
       [[press,sole,flow,drive,direction],[delay,tackle,flow,effort,pace]],
@@ -393,7 +392,7 @@ const Season=(()=>{
     if(slot!==undefined){
       focusWeek=Number(week);
       const months=cl(grid(plan));
-      TopicUI.open("annual",plan.id,kind,null,{months,record:months[slot].weeks[week],
+      TopicUI.open("annual",plan.id,kind,null,{months,record:months[slot].weeks[week],defaults:plan.themeIds,
         title:MON[slot%12]+" · Неделя "+(+week+1)});
     }
   });
