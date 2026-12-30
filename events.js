@@ -127,6 +127,7 @@ const nextFrom=microDate(m.from,+el.dataset.v);
 if(nextFrom<"1001-01-01" || nextFrom>"9998-12-31")return toast("Проверьте дату начала","err");
 m.weekNo=Math.max(1,(Number(m.weekNo)||1)+Math.sign(+el.dataset.v));
 Cycles.redatePlan(m,nextFrom);toast("Микроцикл сдвинут");return}
+if(a==="mesAddCards" && d)return Meso.addMissing(d);
 if(a==="compareSession")return Sessions.compare(S.docs.find(x=>x.id===id));
 if(["mesTopics","mesDay","mesEvent","mesMicro","mesSample"].includes(a)){
   const block=S.meso.find(x=>x.id===id),j=el.dataset.j===undefined?undefined:Number(el.dataset.j);

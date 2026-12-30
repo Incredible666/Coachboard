@@ -177,7 +177,7 @@ const Sessions=(()=>{
   function banner(d){
     const ctx=source(d);
     return (ctx?`<div class="plan-link"><a href="#miedit/${ctx.m.id}">Микроцикл №${es(ctx.m.weekNo)} · ТЗ ${ctx.n+1}</a>
-      ${button(ctx,d)}</div>`:"")+Meso.hint(d.date,d.age,d.teamId,ctx?.m);
+      ${button(ctx,d)}</div>`:"")+Meso.hint(d.date,d.age,d.teamId,ctx?.m,false,d);
   }
 
   // Две точки входа с выбором даты. Меняем только ранее предложенные
@@ -225,7 +225,9 @@ const Sessions=(()=>{
         <option value="-1" ${!ctx?"selected":""}>Без привязки</option></select></label>`:"";
       const info=ctx?[data.regime,data.duration,data.pre && "До тренировки · "+data.pre,data.theory && "Теория · "+data.theory,
         calendar && value(ctx,"tasks")].filter(Boolean).join(" · "):"";
+      const transfer=changed && get("[data-use-exercises]")?.checked;
       box.innerHTML=chooser+(info?`<small>${es(info)}</small>`:"")+(active?Meso.hint(date.value,age.value,team?.value,ctx?.m,true):"");
+      if(transfer!==undefined && get("[data-use-exercises]"))get("[data-use-exercises]").checked=transfer;
       if(get("#sessionPlan"))get("#sessionPlan").onchange=ev=>{
         manual=true;update(+ev.target.value);
       };

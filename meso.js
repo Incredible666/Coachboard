@@ -87,24 +87,55 @@ const Meso=(()=>{
   }
   const lines=value=>(value || "").split("\n").map(v=>v.trim()).filter(Boolean);
   const exerciseName=c=>(c.name || c.title || "").replace(/[\r\n]+/g," ").trim();
-  // Переносим только в новый бланк. При удалении упражнения из библиотеки остаётся название.
-  function fillCards(doc,micro,root){
-    if(!root.querySelector("[data-use-exercises]:checked"))return;
+  // Упражнение из библиотеки копируем вместе со схемой. Если оно удалено, остаётся название.
+  function makeCard({title,ref}){
+    const library=ref && S.ex.find(c=>c.id===ref);
+    if(library)return {...cl(library),id:uid(),title};
+    const card=nc(title);
+    addGoals(card.dr);
+    return card;
+  }
+  function planned(day,exercises,existing=[]){
+    const used=existing.map(c=>String(c.title || "").trim().toLowerCase());
+    return lines(exercises).flatMap((title,index)=>{
+      const k=used.indexOf(title.toLowerCase());
+      if(k<0)return [{title,ref:day.exerciseRefs?.[index]}];
+      used.splice(k,1);
+      return [];
+    });
+  }
+  function exercisesFor(doc,micro){
     const m=match(doc.date,doc.age,doc.teamId,micro);
     if(!m)return;
     const n=number(m,doc.date),i=Math.floor(n/7);
-    const {day,exercises}=details(m,i,n%7,rows(m,doc.date));
-    lines(exercises).forEach((title,index)=>{
-      const ref=day.exerciseRefs?.[index];
-      const library=ref && S.ex.find(c=>c.id===ref);
-      const card=library?cl(library):nc(title);
-      if(!library)addGoals(card.dr);
-      card.id=uid();
-      card.title=title;
-      doc.cards[index]=card;
-    });
+    if(m.weeks[i])return details(m,i,n%7,rows(m,doc.date));
   }
-  function hint(date,age,teamId,micro,creating=false){
+  function fillCards(doc,micro,root){
+    if(!root.querySelector("[data-use-exercises]:checked"))return;
+    const info=exercisesFor(doc,micro);
+    if(info)planned(info.day,info.exercises).forEach((item,i)=>doc.cards[i]=makeCard(item));
+  }
+  function addMissing(d){
+    const info=exercisesFor(d,Sessions.source(d)?.m);
+    if(!info?.day.exercises)return;
+    const missing=planned(info.day,info.exercises,d.cards);
+    if(!missing.length)return render(1);
+    modal(`<form id="mesoTransfer"><h3>Упражнения на ${sd(d.date)}</h3>
+      <p class="ms">Этих названий ещё нет в конспекте. Выбранные карточки добавятся в конец. Существующие останутся на месте.</p>
+      ${missing.map(({title},i)=>`<label class="meso-copy"><input class="ck" name="add" type="checkbox" value="${i}" checked>${es(title)}</label>`).join("")}
+      <div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button>
+      <button class="btn p" type="submit">Добавить выбранные</button></div></form>`);
+    $("#mesoTransfer").onsubmit=async ev=>{
+      ev.preventDefault();
+      const f=ev.target;
+      if(f.inert || !S.docs.includes(d))return;
+      const add=new FormData(f).getAll("add").map(i=>makeCard(missing[i]));
+      if(!add.length)return mclose();
+      const copy={...d,cards:[...d.cards,...add],upd:Date.now()};
+      if(await Calendar.commit({...S,docs:S.docs.map(x=>x===d?copy:x)},f)){mclose();render(1)}
+    };
+  }
+  function hint(date,age,teamId,micro,creating=false,existing){
     const m=match(date,age,teamId,micro);
     if(!m)return "";
     const n=number(m,date),i=Math.floor(n/7),events=rows(m,date);
@@ -113,10 +144,12 @@ const Meso=(()=>{
     const list=[["Тема недели",topic],["Цели",m.goals],["Режим нагрузки",weekValue(w,"regime")],["Принцип",weekValue(w,"principle")],
       ["По календарю",events.filter(e=>e.type!=="training").map(Sessions.eventTitle).join(", ")],
       ["Задача дня",focus],[day.exercises?"Упражнения":"Вариант упражнений",exercises],["Дополнительно",extra]];
+    const count=existing && day.exercises && planned(day,exercises,existing.cards).length;
     return `<aside class="meso-hint"><strong>Из мезоцикла · ${es(m.name)} · ${sd(date)}</strong>
       ${list.filter(([,v])=>v).map(([label,v])=>`<div><b>${label}</b><span>${es(v)}</span></div>`).join("")}
       ${creating && exercises?`<label class="meso-copy"><input class="ck" type="checkbox" data-use-exercises ${day.exercises?"checked":""}>
-        Перенести в карточки ТЗ · ${lines(exercises).length}</label>`:""}</aside>`;
+        Перенести в карточки ТЗ · ${lines(exercises).length}</label>`:""}
+      ${count?`<button class="btn sm" data-a="mesAddCards">Добавить недостающие упражнения · ${count}</button>`:""}</aside>`;
   }
   function openTopics(m,i,j,field="focus"){
     const weeks=cl(m.weeks),w=weeks[i];
@@ -127,9 +160,10 @@ const Meso=(()=>{
     }
     const record=field==="focus"?w:(w[field+"Topics"] ||= {themeIds:[]});
     record.themeIds ||= [];
+    const prev=record.themeIds.join(",");
     const kind={regime:"physical",principle:"theory"}[field];
     TopicUI.open("meso",m.id,record.themeIds.length?null:kind,null,{
-      weeks,record,title:weekLabels[field],onPick(ids){if(ids.length)w[field]=""}
+      weeks,record,title:weekLabels[field],onPick(ids){if(ids.length && ids.join(",")!==prev)w[field]=""}
     });
   }
   function editDay(m,i,j){
@@ -315,5 +349,5 @@ const Meso=(()=>{
     micro.themeIds=[...new Set([...micro.themeIds,...m.themeIds,...[...linked].flatMap(i=>weeks[i].themeIds || [])])];
     return S.meso.map(o=>o===m?{...m,weeks,upd:Date.now()}:o);
   }
-  return {fillCards,weekValue,writeWeek,hint,openTopics,editDay,grid,populate,connect,dates,match};
+  return {fillCards,addMissing,weekValue,writeWeek,hint,openTopics,editDay,grid,populate,connect,dates,match};
 })();
