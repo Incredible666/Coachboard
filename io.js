@@ -80,12 +80,12 @@ d.date=/^\d{4}-\d{2}-\d{2}$/.test(r.date)?r.date:td();d.upd=Date.now();
 return d}
 
 /* ---------- ВОССТАНОВЛЕНИЕ ПОЛНОЙ КОПИИ ---------- */
-function fullBackup(){
-  return {format:"cb.full",v:DATA_VERSION,club:S.club,players:S.players,
-    docs:S.docs,micro:S.micro,meso:S.meso,annual:S.annual,ex:S.ex,views:S.views,set:S.set};
+function fullBackup(state=S){
+  return {format:"cb.full",v:DATA_VERSION,club:state.club,players:state.players,
+    docs:state.docs,micro:state.micro,meso:state.meso,annual:state.annual,ex:state.ex,views:state.views,set:state.set};
 }
 
-function confirmRestore(snapshot,title){
+function confirmRestore(snapshot,title,onRestored){
   var state=normState(snapshot);
   if(!state){
     toast("Копия повреждена или её версия не поддерживается. Данные не изменены.","err");
@@ -100,6 +100,8 @@ function confirmRestore(snapshot,title){
   conf(title,message,"Заменить",async function(){
     state.updAll=Date.now();
     if(!await applySnapshot(state,true))return;
+    if(onRestored)onRestored();
+    else if(typeof GitBackup!=="undefined")GitBackup.queue();
     if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
     toast("Копия восстановлена");
   });

@@ -348,6 +348,7 @@ bootLoad().then(function(st){
     toast("Не удалось создать ежедневную автокопию. Скачайте копию в настройках.","err");
   });
   if(typeof CB_CLOUD!=="undefined")CB_CLOUD.init();
+  if(typeof GitBackup!=="undefined")GitBackup.init();
 },function(){
   $("#app").innerHTML='<div class="pn" role="alert"><h2>Не удалось открыть данные</h2>'+
     '<p>Проверьте доступ к хранилищу и версию приложения. Данные в браузере не заменены. Не очищайте хранилище.</p></div>';

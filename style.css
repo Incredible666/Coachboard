@@ -1108,3 +1108,13 @@ body:has(#priorities[open]){overflow:hidden}
   #newSession .mg,#toSession .mg{grid-template-columns:minmax(0,1fr)}
   .cycle-weeks article{padding:10px}
 }
+
+/* Резервные копии */
+.github-backup{gap:12px;min-width:0;overflow-wrap:anywhere}
+.github-backup h4{font-size:15px;color:var(--li)}
+.github-backup p,.github-backup ol{color:var(--mu);font-size:13px;line-height:1.55}
+.github-backup ol{padding-left:20px}
+.github-backup li+li{margin-top:7px}
+.github-backup a{color:var(--li);text-decoration:underline}
+.github-backup [role=status]{color:inherit;background:var(--b2);padding:10px;border-radius:10px}
+.github-backup .btn{white-space:normal}

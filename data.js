@@ -140,10 +140,12 @@ return state}
 /* ---------- ХРАНИЛИЩЕ ---------- */
 var KEY="coachboard.v"+DATA_VERSION,S=null,
 U={q:"",sort:"date",age:"",year:null,month:null,sel:{},cf:null,tc:{},tm:null,pick:null,lib:null,drag:null,view:null,sl:0};
-function save(){
+async function save(){
   fst();
   if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
-  return persistNow(S);
+  const ok=await persistNow(S);
+  if(ok && typeof GitBackup!=="undefined")GitBackup.queue();
+  return ok;
 }
 // Снимок формы уже содержит последние правки. Отложенная запись старого S
 // во время транзакции могла перезаписать только что сохранённую форму.
@@ -152,6 +154,7 @@ async function persistDraft(next){
   clearTimeout(pending);
   U.tm=null;
   const ok=await persistNow(next);
+  if(ok && typeof GitBackup!=="undefined")GitBackup.queue();
   if(!ok && pending && !U.tm)autos();
   return ok;
 }
