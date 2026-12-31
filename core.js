@@ -8,8 +8,8 @@ const RELEASE={
   phase:"Годовой план",
   get title(){return "CoachBoard "+this.stage+" · "+this.phase},
   completed:"Автогенерация мезоциклов из периодов",
-  next:"Ф1.3",
-  upcoming:"Виджет ближайшего матча в шапке"
+  next:"Ф2.1",
+  upcoming:"Состав и профиль игрока"
 };
 
 /* ---------- УТИЛИТЫ ---------- */
