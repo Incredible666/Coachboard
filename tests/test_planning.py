@@ -137,8 +137,10 @@ class Planning(BrowserCase):
     def test_annual_create_edit_cancel_duplicate_and_undo(self):
         p = self.page
         p.click('[data-n=micro]')
-        p.click('.section-links a[href="#annual"]')
+        p.wait_for_selector('#app [data-a=micnew]')
+        self.assertEqual(p.locator('#app .section-links').count(), 0)
         p.set_viewport_size({"width": 390, "height": 844})
+        self.click_menu('#nav [data-n=annual]')
         p.click('[data-a=annualAdd]')
         p.fill('#planName', 'Сезон')
         p.fill('#planGoals', 'Перехват мяча')

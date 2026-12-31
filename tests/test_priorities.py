@@ -4,7 +4,7 @@ from test_backups import BrowserCase
 
 class Priorities(BrowserCase):
     def new(self):
-        self.page.click("#newBtn")
+        self.click_menu("#newBtn")
         self.page.select_option("#draftStage", "Начальная подготовка")
 
     def apply(self):

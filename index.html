@@ -6,19 +6,34 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>CoachBoard · бланк тренировочного занятия</title>
-<link rel="stylesheet" href="style.css?rev=f12-2">
+<link rel="stylesheet" href="style.css?rev=f12-3">
+<link rel="stylesheet" href="layout.css?rev=f12-3">
+<link rel="stylesheet" href="home.css?rev=f12-3">
+<link rel="stylesheet" href="archive.css?rev=f12-3">
+<link rel="stylesheet" href="planned.css?rev=f12-3">
 </head>
 <body>
 
-<header><div class="hi">
-  <a class="lg" href="#docs"><b id="logoIco"></b><span>Coach<em>Board</em></span></a>
-  <nav id="nav"></nav>
-  <div class="ha">
-    <span class="sd off" id="syncdot">Локально</span>
-    <button class="ib" data-a="theme" id="themeBtn" title="Тема"></button>
-    <button class="btn p" data-a="newdoc" id="newBtn"></button>
+<header id="side">
+  <div class="brand-row">
+    <a class="brand" href="#home" aria-label="CoachBoard · Главная">
+      <svg viewBox="0 0 34 34" aria-hidden="true"><rect width="34" height="34" rx="10" fill="#bef460"/>
+        <g fill="none" stroke="#142411" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="10" cy="24" r="2.5"/><path d="M12 19c4-1 10-1 11-10m-5 3 5-4 3 6M8 9l5 5m-5 0 5-5m7 13 5 5m0-5-5 5"/></g></svg>
+      <span>Coach<b>Board</b></span>
+    </a>
+    <button id="menuToggle" aria-controls="sideBody" aria-label="Меню"></button>
   </div>
-</div></header>
+  <div id="sideBody">
+    <button id="newBtn" title="Новое занятие" aria-label="Новое занятие"></button>
+    <nav id="nav" aria-label="Главное меню"></nav>
+    <div class="side-foot">
+      <button data-a="theme" id="themeBtn"></button>
+      <span class="sd off" id="syncdot">Локально</span>
+    </div>
+  </div>
+</header>
+<div id="sideShade" hidden></div>
 
 <main id="app"></main>
 <footer><span id="footIco"></span><span id="footStat"></span></footer>
@@ -77,25 +92,29 @@
 <script src="pitch.js?rev=f04-4"></script>
 <script src="draw.js?rev=f04-4"></script>
 <script src="themes.js?rev=f12-1"></script>
-<script src="data.js?rev=f12-2"></script>
+<script src="data.js?rev=f12-3"></script>
 <script src="tactics.js?rev=f04-4"></script>
 <script src="storage.js?rev=f12-1"></script>
 <script src="cloud.js?rev=f04-4"></script>
 <script src="forms.js?rev=f04-7"></script>
-<script src="views.js?rev=f12-2"></script>
+<script src="views.js?rev=f12-3"></script>
 <script src="io.js?rev=f12-2"></script>
 <script src="github-backup.js?rev=f12-2"></script>
 <script src="editor.js?rev=f04-4"></script>
 <script src="theme-picker.js?rev=f11-4"></script>
 <script src="priorities.js?rev=f04-4"></script>
-<script src="planning.js?rev=f12-1"></script>
-<script src="annual.js?rev=f12-1"></script>
-<script src="calendar.js?rev=f11-2"></script>
+<script src="planning.js?rev=f12-3"></script>
+<script src="annual.js?rev=f12-3"></script>
+<script src="calendar.js?rev=f12-3"></script>
 <script src="depth.js?rev=f04-4"></script>
 <script src="sessions.js?rev=f11-3"></script>
 <script src="meso.js?rev=f12-1"></script>
-<script src="cycles.js?rev=f12-1"></script>
+<script src="cycles.js?rev=f12-3"></script>
 <script src="matches.js?rev=f04-4"></script>
-<script src="events.js?rev=f12-2"></script>
+<script src="archive.js?rev=f12-3"></script>
+<script src="planned.js?rev=f12-3"></script>
+<script src="layout.js?rev=f12-3"></script>
+<script src="home.js?rev=f12-3"></script>
+<script src="events.js?rev=f12-3"></script>
 </body>
 </html>

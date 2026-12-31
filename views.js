@@ -5,66 +5,48 @@
 "use strict";
 
 /* ---------- РОУТЕР ---------- */
-function rt(){var h=location.hash.replace(/^#\/?/,"").split("/");return{p:h[0]||"docs",id:h[1]}}
+function rt(){var h=location.hash.replace(/^#\/?/,"").split("/");return{p:h[0]||"home",id:h[1]}}
 function doc(){var r=rt();return S.docs.filter(function(x){return x.id==r.id})[0]}
-function inPeriod(ds){var t=ym(ds);return(!U.year||t.y==U.year)&&(U.month==null||t.m==U.month)}
-
-/* ---------- АРХИВ ПО ГОДАМ И МЕСЯЦАМ ----------
-   Работает с любой коллекцией: берёт d.date или d.from. */
-function arch(items){var ys={},list=items||S.docs;
-list.forEach(function(d){var t=ym(dv(d));if(t.y)ys[t.y]=(ys[t.y]||0)+1});
-var years=Object.keys(ys).map(Number).sort(function(a,b){return b-a});
-if(U.year&&years.indexOf(U.year)<0)years.push(U.year);
-var counts=new Array(12).fill(0);
-list.forEach(function(d){var t=ym(dv(d));if(!U.year||t.y==U.year)counts[t.m]++});
-return '<div class="pn rv" style="margin-bottom:14px"><h4>Архив по месяцам и годам</h4>'+
-'<div style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:10px"><button class="chip'+(!U.year?" on":"")+'" data-a="ay" data-y="">Все годы</button>'+
-years.map(function(y){return '<button class="chip'+(U.year==y?" on":"")+'" data-a="ay" data-y="'+y+'">'+y+' <b style="opacity:.7">'+ys[y]+"</b></button>"}).join("")+"</div>"+
-'<div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:7px">'+
-MON.map(function(m,i){var n=counts[i];
-return '<button class="chip'+(U.month==i?" on":"")+'" data-a="am" data-m="'+i+'" style="justify-content:space-between;'+(n?"":"opacity:.42")+'"><span>'+m+"</span><b>"+n+"</b></button>"}).join("")+"</div>"+
-((U.year||U.month!=null)?'<div style="margin-top:10px"><button class="btn sm gh" data-a="aclear">'+ic("x","i s")+"Сбросить период</button></div>":"")+"</div>"}
-
-/* ---------- ПЕРЕКЛЮЧАТЕЛЬ РАЗДЕЛОВ ---------- */
-function sect(active){var it=[["docs","board","Тренировки","Конспекты занятий по дням",S.docs.length],
-["micro","clock","Микроциклы","Цели, MD-дни и занятия",S.micro.length],
-["meso","lib","Мезоциклы","Блок микроциклов · цели и нагрузки",S.meso.length],
-["annual","calendar","Годовые планы","Год, возраст, цели и темы",S.annual.length]];
-return '<div class="g section-links" style="margin:16px 0">'+it.map(function(s,i){var on=active==s[0];
-return '<a class="card pc rv" href="#'+s[0]+'" style="--d:'+(i*.05)+"s;"+(on?"border-color:var(--li);box-shadow:var(--gl)":"")+'">'+
-'<div style="display:flex;align-items:center;gap:11px"><span style="width:40px;height:40px;border-radius:12px;background:'+(on?"var(--gp)":"var(--s3)")+";display:grid;place-items:center;color:"+(on?"#08150f":"var(--li)")+';flex:none">'+ic(s[1],"i l")+"</span>"+
-'<span style="flex:1"><b class="d" style="font-size:16px;display:block">'+s[2]+'</b><span style="font-size:12px;color:var(--mu)">'+s[3]+"</span></span></div>"+
-'<div class="mt"><span>'+ic("board","i s")+s[4]+" "+pl(s[4],"запись","записи","записей")+"</span></div></a>"}).join("")+"</div>"}
-
 /* ---------- СПИСОК ЗАНЯТИЙ ---------- */
 function grid(){var q=Themes.fold(U.q),map=Themes.index(S.club.themes),
-a=S.docs.filter(function(d){return(!q||Themes.fold([d.date,d.age,d.place,d.eventTitle,d.subject,...Themes.taskLines(d),...Themes.selected(d,map).map(t=>Themes.searchText(t,map))].join(" ")).includes(q))&&(!U.age||d.age==U.age)&&inPeriod(d.date)});
+a=S.docs.filter(function(d){return(!q||Themes.fold([d.date,d.age,d.place,d.eventTitle,d.subject,...Themes.taskLines(d),...Themes.selected(d,map).map(t=>Themes.searchText(t,map))].join(" ")).includes(q))&&(!U.age||d.age==U.age)});
 a.sort(function(x,y){return U.sort=="date"?(y.date||"").localeCompare(x.date||""):U.sort=="upd"?y.upd-x.upd:x.age.localeCompare(y.age)});
-if(!a.length)return '<div class="empty rv">'+ic("board","i x")+'<b>В этом периоде занятий нет</b><span>Выберите другой месяц или создайте занятие.</span><button class="btn p" data-a="newdoc">'+ic("plus","i s")+"Новое занятие</button></div>";
-return '<div class="g g3">'+a.map(function(d,i){var pr=d.roster.filter(function(r){return r.was}).length;
-return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.4)+'s"><div class="r1"><h3><a href="#doc/'+d.id+'">'+es([d.age,Season.teamName(d.teamId),d.place].filter(Boolean).join(" · "))+'</a></h3><span class="db">'+sd(d.date)+'</span></div>'+
-'<div class="th" style="aspect-ratio:680/420">'+(d.cards[0]?svgOf(d.cards[0].dr):"")+"</div>"+
-'<div class="mt"><span>'+ic("clock","i s")+es(d.time)+"</span><span>"+ic("users","i s")+pr+"/"+d.roster.length+"</span><span>"+ic("lib","i s")+d.cards.length+" карт.</span></div>"+
-(d.eventStatus?'<div class="sc"><span class="tg">'+(d.taskSource?.microId?"ТЗ "+(d.taskSource.slot===1?2:1)+" · ":"")+es(d.eventTitle || d.subject || "Тренировка")+" · "+Calendar.statuses[d.eventStatus]+'</span></div>':"")+
-'<div class="sc">'+Themes.taskLines(d).slice(0,3).map(function(t,j){return '<span class="tg">'+(j+1)+". "+es(t.slice(0,28))+(t.length>28?"…":"")+"</span>"}).join("")+"</div>"+
-'<div class="ca"><a class="btn sm" href="#doc/'+d.id+'">'+ic("edit","i s")+'Открыть</a><button class="btn sm" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF</button><button class="ib" data-a="ddup" data-id="'+d.id+'" title="Дублировать">'+ic("copy","i s")+'</button><button class="ib dg" data-a="ddel" data-id="'+d.id+'" title="Удалить">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"}
+if(!a.length)return '<div class="empty rv">'+ic("practice","i x")+'<b>Занятий не найдено</b><span>Измените фильтры или создайте занятие.</span></div>';
+return '<div class="g sessions-list">'+a.map(d=>{
+  const pr=d.roster.filter(r=>r.was).length,tag=d.eventStatus || "unknown";
+  const label=d.taskSource?.microId?"ТЗ "+(d.taskSource.slot===1?2:1)+" · ":"";
+  const topics=Themes.taskLines(d);
+  return `<article class="card pc session-row">
+    <div class="session-copy">
+      <div class="r1"><span>${sd(d.date)} · ${es(d.time || "Время не указано")}</span>
+        <span class="session-status" data-status="${tag}">${Calendar.statuses[tag]}</span></div>
+      <h3><a href="#doc/${d.id}">${label}${es(d.eventTitle || d.subject || "Тренировка")}</a></h3>
+      <div class="mt">${es([Season.teamName(d.teamId),d.age,d.place].filter(Boolean).join(" · "))}</div>
+      <div class="mt"><span>${ic("users","i s")}${pr}/${d.roster.length}</span>
+        <span>${ic("layers","i s")}${d.cards.length} ${pl(d.cards.length,"карточка","карточки","карточек")}</span>
+        ${d.load?`<span>${ic("analytics","i s")}${es(d.load)}</span>`:""}</div>
+    </div>
+    ${d.cards[0]?`<a href="#doc/${d.id}" class="th" aria-label="Открыть схему занятия от ${sd(d.date)}">${svgOf(d.cards[0].dr)}</a>`:""}
+    ${topics.length?`<div class="sc">${topics.slice(0,3).map((t,j)=>`<span class="tg" title="${es(t)}">${j+1}. ${es(t.slice(0,28))}${t.length>28?"…":""}</span>`).join("")}</div>`:""}
+    <div class="ca"><a class="btn sm" href="#doc/${d.id}">${ic("edit","i s")}Открыть</a>
+      <button class="btn sm" data-a="pdf" data-id="${d.id}">${ic("print","i s")}PDF</button>
+      <button class="ib" data-a="ddup" data-id="${d.id}" title="Дублировать">${ic("copy","i s")}</button>
+      <button class="ib dg" data-a="ddel" data-id="${d.id}" title="Удалить">${ic("trash","i s")}</button></div></article>`;
+}).join("")+"</div>"}
 function vrow(){return '<span class="gl">'+ic("mark","i s")+" Виды</span>"+
 S.views.map(function(v){return '<span class="chip'+(U.view==v.id?" on":"")+'"><button data-a="vapply" data-id="'+v.id+'">'+es(v.name)+'</button><button class="vx" data-a="vdel" data-id="'+v.id+'">'+ic("x","i s")+"</button></span>"}).join("")+
 '<button class="chip" data-a="vsave">'+ic("plus","i s")+"Сохранить вид</button>"}
-function vDocs(){return '<section class="hero rv"><svg class="pm" viewBox="0 0 1050 680" fill="none" stroke="currentColor" stroke-width="3"><rect x="28" y="28" width="994" height="624"/><path d="M525 28v624"/><circle cx="525" cy="340" r="73"/><rect x="28" y="179" width="132" height="322"/><rect x="890" y="179" width="132" height="322"/></svg>'+
-'<h1>Планирование<br><em>тренировочного процесса</em></h1><p>Тренировки, микроциклы и мезоциклы в одном месте. Материалы разложены по годам и месяцам: выберите период — и увидите только занятия этого месяца. Схемы рисуются стилусом, пальцем или мышью и печатаются на A4.</p>'+
-'<div class="ca" style="margin-top:18px"><button class="btn p" data-a="newdoc">'+ic("plus","i s")+'Новое занятие</button><button class="btn" data-a="micnew">'+ic("plus","i s")+'Микроцикл</button><button class="btn" data-a="mesnew">'+ic("plus","i s")+'Мезоцикл</button><a class="btn" href="#annual">'+ic("calendar","i s")+'Годовой план</a></div></section>'+
-sect("docs")+arch(S.docs)+
+function vDocs(){return '<div class="vh"><div><h2>Тренировки</h2><div class="sub">Конспекты тренировочных занятий</div></div>'+
+'<button class="btn p" data-a="newdoc">'+ic("plus","i s")+'Новое занятие</button></div>'+
 '<div class="tb"><div class="sr">'+ic("search")+'<input class="in" id="q" placeholder="Поиск по дате, задачам, темам, М+ или М−…" value="'+es(U.q)+'"></div>'+
 '<select class="in" data-c="age"><option value="">Все возрасты</option>'+S.club.ages.map(function(a){return "<option"+(U.age==a?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select>"+
 '<select class="in" data-c="sort"><option value="date"'+(U.sort=="date"?" selected":"")+'>Сначала новые</option><option value="upd"'+(U.sort=="upd"?" selected":"")+'>По изменению</option><option value="age"'+(U.sort=="age"?" selected":"")+'>По возрасту</option></select></div>'+
 '<div class="tb" style="margin-top:-4px">'+vrow()+'</div><div id="dg">'+grid()+"</div>"}
 
 /* ---------- МИКРОЦИКЛЫ ---------- */
-function vMicro(){var a=S.micro.filter(function(m){mcNorm(m);return(!U.year||ym(m.from).y==U.year)&&(U.month==null||ym(m.from).m==U.month)});
+function vMicro(){var a=S.micro;a.forEach(m=>mcNorm(m));
 return '<div class="vh rv"><div><div class="ab t"></div><h2>Микроциклы</h2><div class="sub">Цели, характер нагрузки, объём и задачи по дням</div></div><button class="btn p" data-a="micnew">'+ic("plus","i s")+"Новый микроцикл</button></div>"+
-sect("micro")+arch(S.micro)+
-(a.length?'<div class="g g2">'+a.map(function(m,i){
+(a.length?'<div class="g cycle-list">'+a.map(function(m,i){
 var sessions=Cycles.documents(m),lk=sessions.flat().length,
 gm=Calendar.week(m).reduce((sum,day,i)=>{
   const games=day.filter(Calendar.isMatch);
@@ -72,12 +54,14 @@ gm=Calendar.week(m).reduce((sum,day,i)=>{
 },0),
 of=m.days.filter(function(d){return d.magnitude=="Выходной"}).length;
 return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.3)+'s"><div class="r1"><h3><a href="#miedit/'+m.id+'">'+es(m.name)+" · №"+m.weekNo+'</a></h3><span class="db">'+sd(m.from)+" – "+sd(m.to)+"</span></div>"+
-'<div class="mt"><span>'+ic("users","i s")+es([m.age,Season.teamName(m.teamId)].filter(Boolean).join(" · "))+"</span><span>"+ic("board","i s")+lk+" конспектов</span><span>"+ic("alert","i s")+gm+" игр</span><span>"+ic("clock","i s")+of+" выходных</span></div>"+
-'<div class="sc">'+m.days.map(function(d,j){
-return '<span class="tg" style="'+(d.magnitude=="Игра"?"color:var(--re);border-color:color-mix(in srgb,var(--re) 45%,transparent)":d.magnitude=="Выходной"?"color:var(--te);border-color:color-mix(in srgb,var(--te) 45%,transparent)":sessions[j].length?"color:var(--li);border-color:var(--li)":"")+'">'+d.wd+" "+es(d.md)+"</span>"}).join("")+"</div>"+
+'<div class="mt"><span>'+ic("users","i s")+es([m.age,Season.teamName(m.teamId)].filter(Boolean).join(" · "))+"</span><span>"+ic("board","i s")+lk+" "+pl(lk,"конспект","конспекта","конспектов")+"</span><span>"+ic("trophy","i s")+gm+" "+pl(gm,"игра","игры","игр")+"</span><span>"+ic("clock","i s")+of+" "+pl(of,"выходной","выходных","выходных")+"</span></div>"+
+'<div class="cycle-strip">'+m.days.map(function(d,j){
+const tone=d.magnitude==="Игра"?"match":d.magnitude==="Выходной"?"rest":sessions[j].length?"session":"";
+return `<span class="${tone}">${es(d.wd)}<b>${es(d.md||"—")}</b></span>`;
+}).join("")+"</div>"+
 '<div style="font-size:12px;color:var(--mu)">'+es((m.goals[0]&&m.goals[0].t)||"Цели не заданы")+"</div>"+TopicUI.summary(m)+
 '<div class="ca"><a class="btn sm" href="#miedit/'+m.id+'">'+ic("edit","i s")+'Редактировать</a><button class="btn sm" data-a="micprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" title="Копировать план на другие даты" data-a="micdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="micdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
-:'<div class="empty rv">'+ic("clock","i x")+'<b>В этом периоде микроциклов нет</b><span>Выберите дату и темы нового микроцикла.</span><button class="btn p" data-a="micnew">'+ic("plus","i s")+"Новый микроцикл</button></div>")}
+:'<div class="empty rv">'+ic("clock","i x")+'<b>Микроциклов пока нет</b><span>Выберите дату и темы нового микроцикла.</span></div>')}
 function vMicroEdit(m){mcNorm(m);
 return '<div class="dt"><a class="btn sm gh" href="#micro">'+ic("lf","i s")+'К микроциклам</a><b class="d" id="microTitle" style="font-size:15px">'+es(m.name)+" · №"+m.weekNo+'</b><span style="flex:1"></span><span class="sd" id="sv"><i></i>Сохранено</span>'+
 '<button class="btn sm" data-a="mcfill" data-id="'+m.id+'">'+ic("dl","i s")+'Заполнить из конспектов</button><button class="btn sm p" data-a="micprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm dg" data-a="micdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div>"+
@@ -92,15 +76,14 @@ return '<div class="dt"><a class="btn sm gh" href="#micro">'+ic("lf","i s")+'К 
 TopicUI.panel('micro',m)+'<div class="mcw rv">'+sheet(m)+"</div>"}
 
 /* ---------- МЕЗОЦИКЛЫ ---------- */
-function vMeso(){var a=S.meso.filter(function(m){return(!U.year||ym(m.from).y==U.year)&&(U.month==null||ym(m.from).m==U.month)});
-return '<div class="vh rv"><div><div class="ab a"></div><h2>Мезоциклы</h2><div class="sub">Блок микроциклов: цели, нагрузки, привязка микроциклов</div></div><button class="btn p" data-a="mesnew">'+ic("plus","i s")+"Новый мезоцикл</button></div>"+
-sect("meso")+arch(S.meso)+
-(a.length?'<div class="g g2">'+a.map(function(m,i){var lk=m.weeks.filter(function(w){return w.microId}).length;
+function vMeso(){var a=S.meso;
+return '<div class="vh rv"><div><div class="ab a"></div><h2>Мезоциклы</h2><div class="sub">Цели, недельные задачи и нагрузка</div></div><button class="btn p" data-a="mesnew">'+ic("plus","i s")+"Новый мезоцикл</button></div>"+
+(a.length?'<div class="g cycle-list">'+a.map(function(m,i){var lk=m.weeks.filter(function(w){return w.microId}).length;
 return '<article class="card pc rv" style="--d:'+Math.min(i*.05,.3)+'s"><div class="r1"><h3><a href="#meedit/'+m.id+'">'+es(m.name)+'</a></h3><span class="db">'+sd(m.from)+" – "+sd(m.to)+"</span></div>"+
-'<div class="mt"><span>'+ic("users","i s")+es([m.age,Season.teamName(m.teamId)].filter(Boolean).join(" · "))+"</span><span>"+ic("lib","i s")+m.weeks.length+" нед.</span><span>"+ic("clock","i s")+lk+" микроциклов</span></div>"+
+'<div class="mt"><span>'+ic("users","i s")+es([m.age,Season.teamName(m.teamId)].filter(Boolean).join(" · "))+"</span><span>"+ic("lib","i s")+m.weeks.length+" нед.</span><span>"+ic("clock","i s")+lk+" "+pl(lk,"микроцикл","микроцикла","микроциклов")+"</span></div>"+
 '<p style="font-size:12px;color:var(--mu)">'+es((m.goals||"").slice(0,120))+"</p>"+
 '<div class="ca"><a class="btn sm" href="#meedit/'+m.id+'">'+ic("edit","i s")+'Открыть</a><button class="btn sm" data-a="mesprint" data-id="'+m.id+'">'+ic("print","i s")+'PDF</button><button class="ib" title="Копировать план на другие даты" data-a="mesdup" data-id="'+m.id+'">'+ic("copy","i s")+'</button><button class="ib dg" data-a="mesdel" data-id="'+m.id+'">'+ic("trash","i s")+"</button></div></article>"}).join("")+"</div>"
-:'<div class="empty rv">'+ic("lib","i x")+'<b>Мезоциклов нет</b><span>Соберите месяц из микроциклов и задайте цели блока.</span><button class="btn p" data-a="mesnew">'+ic("plus","i s")+"Новый мезоцикл</button></div>")}
+:'<div class="empty rv">'+ic("lib","i x")+'<b>Мезоциклов нет</b><span>Соберите месяц из микроциклов и задайте цели блока.</span></div>')}
 function vMesoEdit(m){
   const button=(a,title)=>`<button class="btn sm" data-a="${a}" data-id="${m.id}">${title}</button>`;
   return `<div class="dt"><a class="btn sm gh" href="#meso">${ic("lf","i s")}К мезоциклам</a>
@@ -196,9 +179,11 @@ return '<div style="display:flex;flex-direction:column;align-items:center;gap:4p
 function render(keep){var y=scrollY,r=rt(),v=$("#app"),d,m,pw=document.querySelector(".mcw");
 if(pw)U.sl=pw.scrollLeft;
 var oldGrid=keep && v.querySelector(".season-scroll"),gridX=oldGrid?.scrollLeft,gridY=oldGrid?.scrollTop;
-var nav=r.p=="doc"?"docs":r.p=="miedit"?"micro":r.p=="meedit"?"meso":r.p;
-$$("#nav a").forEach(function(a){a.classList.toggle("on",a.dataset.n==nav)});
-if(r.p=="docs")v.innerHTML=vDocs();
+Layout.select(r);
+if(r.p==="home")v.innerHTML=Home.view();
+else if(r.p==="archive")v.innerHTML=Archive.view();
+else if(r.p==="planned")v.innerHTML=Planned.view(r.id);
+else if(r.p=="docs")v.innerHTML=vDocs();
 else if(r.p=="calendar")v.innerHTML=Calendar.view();
 else if(r.p=="matches")v.innerHTML=Matches.view(r.id);
 else if(r.p=="club")v.innerHTML=vClub();
@@ -210,13 +195,14 @@ else if(r.p=="meso")v.innerHTML=vMeso();
 else if(r.p=="miedit"){m=S.micro.filter(function(x){return x.id==r.id})[0];if(!m){location.hash="#micro";return}v.innerHTML=vMicroEdit(m)}
 else if(r.p=="meedit"){m=S.meso.filter(function(x){return x.id==r.id})[0];if(!m){location.hash="#meso";return}v.innerHTML=vMesoEdit(m)}
 else if(r.p=="doc"){d=doc();if(!d){location.hash="#docs";return}
+Home.remember(d);
 const oldSheet=keep && v.querySelector(".pw");
 const view=oldSheet && {left:oldSheet.scrollLeft,scale:Number(oldSheet.querySelector(".fp").style.zoom)};
 v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+'К занятиям</a><b class="d" style="font-size:15px">'+es(d.age)+" · "+sd(d.date)+'</b><span class="tg" style="color:var(--sk)">'+es(d.md)+'</span><span class="tg" style="color:var(--am)">'+es(d.load)+'</span><span class="tg">'+es(d.period)+'</span><span style="flex:1"></span><button id="sheetZoom" hidden class="btn sm" title="Сбросить масштаб конспекта"></button><span class="sd" id="sv"><i></i>Сохранено</span>'+
 '<button class="btn sm" data-a="cadd">'+ic("plus","i s")+'Карточка</button><button class="btn sm p" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm" data-a="dexp" data-id="'+d.id+'">'+ic("dl","i s")+'JSON</button><button class="btn sm dg" data-a="ddel" data-id="'+d.id+'">'+ic("trash","i s")+"</button></div>"+
 Sessions.banner(d)+TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>";
 bindSheetZoom(v.querySelector(".pw"),view)}
-else{location.hash="#docs";return}
+else{location.hash="#home";return}
 if(oldGrid && v.querySelector(".season-scroll"))v.querySelector(".season-scroll").scrollTo(gridX,gridY);
 fst();scrollTo(0,keep?y:0);
 var n=document.querySelector(".mcw");if(n&&U.sl)n.scrollLeft=U.sl}
@@ -249,7 +235,9 @@ modal('<form id="newSession"><h3>Новое занятие</h3><p class="ms">С�
 Planning.teamField()+'<label class="f">Вид занятия<select class="in" id="ns">'+Calendar.subjects.training.map(v=>'<option>'+es(v)+'</option>').join("")+'</select></label><div class="day-plan"></div>'+
 '<div class="f"><label for="draftStage">Этап подготовки</label><select class="in" id="draftStage"><option>Тренировочный</option><option>Начальная подготовка</option><option>Совершенствование спортивного мастерства</option><option>Высшее спортивное мастерство</option></select></div>'+
 '<div id="draftThemes">'+TopicUI.panel("draft",U.draft)+'</div><div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button><button class="btn p" type="submit" data-a="dcreate">'+ic("check","i s")+"Создать бланк</button></div></form>");
-const form=$("#newSession"),applyPlan=Sessions.bind(form),source=S;
+const form=$("#newSession");
+if(rt().p==="home")Home.prefill(form);
+const applyPlan=Sessions.bind(form),source=S;
 form.onsubmit=async ev=>{
   ev.preventDefault();
   if(form.inert || source!==S)return;

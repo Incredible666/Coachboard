@@ -37,6 +37,10 @@ const Calendar=(()=>{
     `<option value="${es(v)}" ${v===current?"selected":""}>${es(n)}</option>`).join("");
   const names=a=>Object.fromEntries(a.map(v=>[v,v]));
   const teamNames=()=>Object.fromEntries(Season.teams().map(t=>[t.id,t.name]));
+  function openDay(date,teamId="",age=""){
+    Object.assign(state,{date,period:"day",view:"grid",teamId,age,type:"",status:""});
+    location.hash="calendar";
+  }
   function openSeason(plan,date){
     Object.assign(state,{date,period:"month",view:"grid",teamId:plan.teamId || "",
       age:plan.teamId || plan.age==="Все возрасты"?"":plan.age,type:"",status:""});
@@ -170,13 +174,13 @@ const Calendar=(()=>{
     }
     return {...S,club:{...S.club,schedule:S.club.schedule.map(x=>x.id===e.id?{...x,...changes,upd}:x)}};
   }
-  function edit(e,day,cycleAge,teamId){
-    const source=S,match=rt().p==="matches";
-    const type=e?.type || (match || cycleAge?"match":state.type || "training");
-    if(!e && rt().p==="calendar")teamId=state.teamId;
+  function edit(e,day,cycleAge,teamId,selectedAge){
+    const source=S,match=rt().p==="matches",calendar=rt().p==="calendar";
+    const type=e?.type || (match || cycleAge?"match":(calendar && state.type) || "training");
+    if(!e && calendar)teamId=state.teamId;
     const teamAge=teamId && S.annual.find(p=>p.teamId===teamId && Season.includes(p,day || state.date))?.age;
-    const ages=[...new Set([...S.club.ages,e?.age,cycleAge,teamAge].filter(Boolean))];
-    const age=e?.age || cycleAge || teamAge || (!match && state.age) || (ages.includes("U12")?"U12":ages[0]);
+    const ages=[...new Set([...S.club.ages,e?.age,cycleAge,teamAge,selectedAge].filter(Boolean))];
+    const age=e?.age || cycleAge || teamAge || selectedAge || (calendar && state.age) || (ages.includes("U12")?"U12":ages[0]);
     modal(`<form id="calForm"><h3>${e?"Событие календаря":"Новое событие"}</h3>
       <div class="mg"><label>Тип<select class="in" name="type" ${e?"disabled":""}>${options(match?{match:types.match,game:types.game}:types,type)}</select></label>
       <label>Вид<select class="in" name="subject"></select></label>
@@ -313,5 +317,5 @@ const Calendar=(()=>{
     const items=records().filter(e=>applies(m,e));
     return m.days.map(day=>items.filter(e=>e.date===day.date));
   }
-  return {view,valid,validDoc,week,applies,isMatch,types,statuses,subjects,edit,name,records,key,commit,openSeason};
+  return {view,valid,validDoc,week,applies,isMatch,types,statuses,subjects,edit,name,records,key,commit,openSeason,openDay};
 })();

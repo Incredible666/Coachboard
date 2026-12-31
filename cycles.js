@@ -32,7 +32,6 @@ const Cycles=(()=>{
     if(m.from!==from){m.days.forEach(unlinkDay);delete m.taskSource}
     m.from=from;
     redate(m);
-    if(!inPeriod(m.from))U.year=U.month=null;
     m.upd=Date.now();
     save();render(1);
   }

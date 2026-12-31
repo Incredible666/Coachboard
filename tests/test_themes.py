@@ -171,7 +171,7 @@ class TrainingThemes(BrowserCase):
     def test_custom_branch_shared_by_all_plans_and_backup(self):
         p = self.page
         p.set_viewport_size({"width": 390, "height": 844})
-        p.click("#newBtn")
+        self.click_menu("#newBtn")
         self.assertNotIn("Общая задача", p.inner_text("#modal"))
         p.fill('[data-b="draft|tactical"]', "Игра в одно касание")
         p.click('[data-list="draft"]')

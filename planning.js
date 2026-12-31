@@ -20,7 +20,7 @@ var Planning=(()=>{
         '<a class="btn sm p open-season" href="#annual/'+p.id+'">Открыть план '+ic("chevron","i s")+'</a>'+
         TopicUI.panel("annual",p)+'</article>').join("")+'</div>':
         '<div class="empty">'+ic("calendar","i x")+'<b>Годовых планов пока нет</b>'+
-        'Нажмите «Новый годовой план», чтобы выбрать год, возраст и темы.</div>')+sect("annual");
+        'Нажмите «Новый годовой план», чтобы выбрать год, возраст и темы.</div>');
   }
 
   function ageOptions(current){
@@ -185,7 +185,6 @@ var Planning=(()=>{
       if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
       mclose();
       if(cycle){
-        if(!inPeriod(candidate.from))U.year=U.month=null;
         const target=(micro?"#miedit/":"#meedit/")+candidate.id;
         if(location.hash===target)render(1);
         else location.hash=target;

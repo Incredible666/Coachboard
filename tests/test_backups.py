@@ -47,6 +47,12 @@ class BrowserCase(unittest.TestCase):
     def state(self):
         return self.page.evaluate("S")
 
+    def click_menu(self, selector):
+        target = self.page.locator(selector)
+        if not target.is_visible():
+            self.page.click("#menuToggle")
+        target.click()
+
     def download(self, action="expall"):
         with self.page.expect_download() as exported:
             self.page.click(f'[data-a="{action}"]')

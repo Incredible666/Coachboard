@@ -28,9 +28,7 @@ if(a=="mclose"){if($("#modal [inert]"))return;mclose();if(U.lib){U.lib=null;rend
 if(a=="cfyes"){f=U.cf;U.cf=null;mclose();if(f)f();return}
 if(a=="tclose"){tclose(id);return}
 if(a=="undo"){f=U.tc[id];tclose(id);if(f)f();return}
-if(a=="ay"){U.year=el.dataset.y?+el.dataset.y:null;U.month=null;render(1);return}
-if(a=="am"){mo=+el.dataset.m;U.month=U.month==mo?null:mo;render(1);return}
-if(a=="aclear"){U.year=null;U.month=null;render(1);return}
+
 if(a==="rankTasks"){Priorities.open(id?d:U.draft);return}
 if(a==="rankCard"){c=cd();if(c)Priorities.open(d,c);return}
 if(a==="topics"){TopicUI.open(el.dataset.list,id);return}
@@ -313,13 +311,10 @@ if(m&&e.key.toLowerCase()=="p"&&rt().p=="doc"){e.preventDefault();pdf(rt().id)}}
 
 /* ---------- ТЕМА И ЗАПУСК ---------- */
 function theme(){document.documentElement.dataset.theme=S.set.theme;
-$("#themeBtn").innerHTML=ic(S.set.theme=="light"?"moon":"sun")}
-$("#logoIco").innerHTML=ic("logo");
-$("#newBtn").innerHTML=ic("plus","i s")+'<span class="bt">Новое занятие</span>';
+Layout.theme()}
+Layout.init();
 document.title=RELEASE.title;
 $("#footIco").innerHTML=ic("ball","i s")+" "+es(RELEASE.title);
-$("#nav").innerHTML=[["docs","board","Тренировки"],["calendar","calendar","Календарь"],["matches","ball","Матчи"],["micro","clock","Микроциклы"],["meso","lib","Мезоциклы"],["annual","calendar","Годовой план"],["club","users","Состав"],["lib","board","Упражнения"],["set","set","Настройки"]].map(function(n){
-return '<a href="#'+n[0]+'" aria-label="'+n[2]+'" data-n="'+n[0]+'">'+ic(n[1],"i s")+"<span>"+n[2]+"</span></a>"}).join("");
 $("#edIco").innerHTML=ic("pitch","i l");
 $("#pitchIcon").innerHTML=ic("pitch","i s");
 $("#pitchBtn").innerHTML=Object.entries(Pitch.names).map(([id,name])=>

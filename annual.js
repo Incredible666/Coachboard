@@ -486,6 +486,6 @@ const Season=(()=>{
         title:MON[slot%12]+" · Неделя "+(+week+1)});
     }
   });
-  return {fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks,
-    periodsOf,validDay,validPeriods,dates,periodColor,includes,belongs,goalsFor};
+  return {currentMonth:(p,date)=>grid(p)[slots(p).find(slot=>date.startsWith(slot.key))?.i],fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks,
+    selectDay,periodsOf,validDay,validPeriods,dates,periodColor,includes,belongs,goalsFor};
 })();

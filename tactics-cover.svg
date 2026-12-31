@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="520" height="342" viewBox="0 0 520 342">
+<defs>
+ <linearGradient id="turf" x2="1" y2=".65"><stop stop-color="#132621"/><stop offset="1" stop-color="#225838"/></linearGradient>
+ <radialGradient id="glow"><stop stop-color="#88c855" stop-opacity=".48"/><stop offset="1" stop-color="#578143" stop-opacity="0"/></radialGradient>
+ <pattern id="grass" width="112" height="50" patternUnits="userSpaceOnUse"><path fill="#adc985" fill-opacity=".08" d="M56 0h56v50H56z"/></pattern>
+ <pattern id="tape" width="4" height="4" patternUnits="userSpaceOnUse"><path fill="#fff" opacity=".12" d="M0 0h1v1H0zM2 3h1v1H2z"/></pattern>
+ <marker id="arrow" markerWidth="7" markerHeight="7" refX="5" refY="3" orient="auto" markerUnits="strokeWidth"><path d="M0 0 6 3 0 6l1-3z" fill="#dbfca6"/></marker>
+ <g id="home"><circle r="19" fill="#adff55" opacity=".15"/><circle cy="3" r="11" fill="#172419" opacity=".7"/><circle r="10.5" stroke="#edffb9" stroke-width="1.5" fill="#b9f45d"/></g>
+ <g id="guest"><circle r="9" cy="2" fill="#002010" opacity=".55"/><circle r="8" fill="#f3f8f2" stroke="#acc3ad" stroke-width="1.2"/></g>
+</defs>
+<path fill="url(#turf)" d="M0 0h520v342H0z"/>
+<ellipse cx="355" cy="122" rx="260" ry="260" fill="url(#glow)"/>
+<g transform="translate(245 198) rotate(-27)">
+ <rect x="-500" y="-400" width="1000" height="800" fill="url(#grass)"/>
+ <g fill="none" stroke="#def9cd" stroke-width="2.4" opacity=".52">
+  <path d="M0-202v404m-332 0v-404h664v404z"/>
+  <circle r="58"/><circle r="3" fill="#def9cd"/>
+  <path d="M332-115H224v230h108m0-166h-37V51h37M224-43a55 55 0 0 0 0 86"/>
+  <circle cx="266" r="3" fill="#def9cd"/>
+ </g>
+ <path d="M335-27h13v54h-13z" fill="none" stroke="#edf9dd" stroke-width="4" opacity=".8"/>
+ <g fill="none" stroke="#dbfca6" stroke-dasharray="6 6" stroke-width="2.5" stroke-linecap="round" marker-end="url(#arrow)">
+  <path d="M21-82 113 8"/><path d="M142 5Q177-12 178-61"/><path d="M152 120 135 46"/>
+ </g>
+ <use href="#home" x="6" y="-97"/><use href="#home" x="128" y="23"/><use href="#home" x="178" y="-83"/><use href="#home" x="158" y="139"/>
+ <use href="#guest" x="65" y="-73"/><use href="#guest" x="84" y="72"/><use href="#guest" x="220" y="37"/><use href="#guest" x="206" y="151"/>
+ <use href="#guest" x="5" y="120"/>
+ <circle cx="128" cy="23" r="25" fill="none" stroke="#cefa8c" stroke-width="1.2" opacity=".7"/>
+</g>
+<rect width="520" height="342" fill="url(#tape)"/>
+</svg>

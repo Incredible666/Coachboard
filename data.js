@@ -139,7 +139,7 @@ return state}
 
 /* ---------- ХРАНИЛИЩЕ ---------- */
 var KEY="coachboard.v"+DATA_VERSION,S=null,
-U={q:"",sort:"date",age:"",year:null,month:null,sel:{},cf:null,tc:{},tm:null,pick:null,lib:null,drag:null,view:null,sl:0};
+U={q:"",sort:"date",age:"",sel:{},cf:null,tc:{},tm:null,pick:null,lib:null,drag:null,view:null,sl:0};
 async function save(){
   fst();
   if(typeof CB_CLOUD!=="undefined")CB_CLOUD.queue();
@@ -170,7 +170,7 @@ async function applySnapshot(state,openDocs){
     U.sel={};
     U.tc={};
     U.q=U.age="";
-    U.year=U.month=U.view=null;
+    U.view=null;
     theme();
     if(openDocs)location.hash="#docs";
     render();
