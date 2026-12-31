@@ -106,7 +106,10 @@ const Season=(()=>{
     syncMonthLabels(p);
     const name=$("#planTeam").value.trim();
     p.teamId=findTeam()?.id || (name?uid():"");
-    p.seasonId ||= uid();
+    p.seasonId ||= S.annual.some(q=>q.id===p.id)?p.id:uid();
+    if(S.players.some(player=>player.numbers?.some(n=>n.planId===p.id &&
+      (n.teamId!==p.teamId || n.from<p.from || n.to>p.to))))
+      return "В этом сезоне назначены игровые номера. Проверьте команду и даты в профилях игроков.";
     if(S.annual.some(q=>q.id!==p.id && (p.teamId?q.teamId===p.teamId:!q.teamId && q.age===p.age)
       && start(q)<=p.to && end(q)>=p.from))return "На этот период уже есть план команды или возрастной группы.";
   }
@@ -486,6 +489,6 @@ const Season=(()=>{
         title:MON[slot%12]+" · Неделя "+(+week+1)});
     }
   });
-  return {currentMonth:(p,date)=>grid(p)[slots(p).find(slot=>date.startsWith(slot.key))?.i],fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks,
+  return {start,end,currentMonth:(p,date)=>grid(p)[slots(p).find(slot=>date.startsWith(slot.key))?.i],fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks,
     selectDay,periodsOf,validDay,validPeriods,dates,periodColor,includes,belongs,goalsFor};
 })();

@@ -125,7 +125,7 @@ function normState(p){
     p.club.weeklyRegimes=true;
   }
   if(!validCollection(p.docs,validDoc) || !validCollection(p.ex,validCard) ||
-     !validCollection(p.players) || !validCollection(p.views,v=>typeof v.q==="string") ||
+     !Players.validRoster(p.players) || !validCollection(p.views,v=>typeof v.q==="string") ||
      !validCollection(p.micro,validMicro) || !validCollection(p.meso,validMeso))return null;
   if(!Calendar.valid(p.club.schedule) || !Depth.valid(p.club,p.players))return null;
   if(!Tactics.valid(p.club.tactics) || !Themes.normalize(p))return null;

@@ -27,10 +27,10 @@ const Depth=(()=>{
           Array.isArray(row) && row.every(validId) && new Set(row).size===row.length);
       });
   }
-  function roles(shape){
-    const labels={ВР:"Вратарь",ЛЗ:"Левый защитник",ПЗ:"Правый защитник",ЦЗ:"Центральный защитник",
+  const labels={ВР:"Вратарь",ЛЗ:"Левый защитник",ПЗ:"Правый защитник",ЦЗ:"Центральный защитник",
       ОП:"Опорный полузащитник",ЛП:"Левый полузащитник",ПП:"Правый полузащитник",ЦП:"Центральный полузащитник",
       АП:"Атакующий полузащитник",ЛФ:"Левый нападающий",ПФ:"Правый нападающий",ЦФ:"Центральный нападающий"};
+  function roles(shape){
     const lines=shape.split("-").map(Number),spots=[{short:"ВР",x:50,y:91,title:labels.ВР}];
     lines.forEach((count,i)=>{
       const last=lines.length-1,wide=count>=4;
@@ -210,5 +210,5 @@ const Depth=(()=>{
     }
     savePlan(d,slots);
   });
-  return {view,valid};
+  return {view,valid,labels,feet,readiness,profile};
 })();

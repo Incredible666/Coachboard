@@ -16,7 +16,8 @@ var fl=d.roster.filter(function(r){return!r.gk}),
     gk=d.roster.filter(function(r){return r.gk}),
     i,tk="",dense=d.roster.length>26;
 
-function row(r,n){return '<tr><td class="fnm">'+(n+1)+") "+es(r.name)+
+function row(r,n){return '<tr><td class="fnm">'+(n+1)+") "+
+(!PR && S.players.some(p=>p.id===r.pid)?'<a class="sheet-player" href="#player/'+r.pid+'/'+d.id+'">'+es(r.name)+'</a>':es(r.name))+
 (PR?"":' <button data-a="rowdel" data-id="'+r.pid+'" style="color:#c00;border:none;background:none;cursor:pointer;font-size:7pt">×</button>')+
 "</td><td>"+CK(r.was,"r|"+r.pid+"|was")+"</td><td>"+CK(r.not,"r|"+r.pid+"|not")+"</td><td>"+CK(r.grp,"r|"+r.pid+"|grp")+"</td><td>"+CK(r.reh,"r|"+r.pid+"|reh")+"</td><td>"+CK(r.inj,"r|"+r.pid+"|inj")+"</td><td>"+CK(r.ill,"r|"+r.pid+"|ill")+"</td><td>"+F(r.ivn,"r|"+r.pid+"|ivn")+"</td><td>"+F(r.subj,"r|"+r.pid+"|subj")+'</td><td class="'+(r.t1?"t1":"")+'">'+CK(r.t1,"r|"+r.pid+"|t1")+'</td><td class="'+(r.t2?"t2":"")+'">'+CK(r.t2,"r|"+r.pid+"|t2")+"</td></tr>"}
 

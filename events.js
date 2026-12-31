@@ -70,8 +70,7 @@ if(a=="rowdel"){if(!d)return;i=d.roster.map(function(x){return x.pid}).indexOf(i
 rm=d.roster.splice(i,1)[0];save();render(1);
 undot("Игрок убран",function(){var dd=S.docs.filter(function(x){return x.id==d.id})[0];if(dd)dd.roster.splice(Math.min(i,dd.roster.length),0,rm)});return}
 if(a==="to-board")return Tactics.fromRoster();
-if(a=="padd"){S.players.push({id:uid(),name:el.dataset.gk=="1"?"Новый вратарь":"Новый игрок",gk:el.dataset.gk=="1",year:""});save();render(1);return}
-if(a=="gk"){p=S.players.filter(function(x){return x.id==id})[0];if(p){p.gk=!p.gk;save();render(1)}return}
+if(a=="padd"){Players.edit();return}
 if(a=="pdel"){p=S.players.filter(function(x){return x.id==id})[0];if(!p)return;
 conf("Удалить игрока?",p.name,"Удалить",function(){
 ix=S.players.indexOf(p);rm=S.players.splice(ix,1)[0];delete U.sel[id];save();render(1);

@@ -90,7 +90,7 @@ const Layout=(()=>{
     display();
   }
   function select(r){
-    const active=({doc:"docs",miedit:"micro",meedit:"meso",planned:"planned/"+r.id})[r.p] || r.p;
+    const active=({player:"club",doc:"docs",miedit:"micro",meedit:"meso",planned:"planned/"+r.id})[r.p] || r.p;
     if(r.p==="planned")$("#future").open=true;
     for(const a of $$("#nav a")){
       a.classList.toggle("on",a.dataset.n===active);

@@ -51,7 +51,7 @@ const Matches=(()=>{
       ${section("Предстоящие игры",upcoming)}${section("Ждут результата",outstanding)}
       ${section("Сыграно",done)}${section("Отменено",rows.filter(e=>e.eventStatus==="cancel").reverse())}</section>`;
   }
-  function roster(d){
+  function roster(d,e){
     const squad=d.squad || [];
     const live=new Map(S.players.map(p=>[p.id,p]));
     const all=[...S.players,...squad.filter(p=>!live.has(p.id))];
@@ -59,7 +59,8 @@ const Matches=(()=>{
       <div class="game-roster">${all.map(p=>{
         const entry=squad.find(x=>x.id===p.id);
         const info=!live.has(p.id)?"Вне текущего состава":p.scout?.available;
-        return `<label class="${entry?"picked":""}"><span>${es(p.name)}${p.gk?" · ВР":""}
+        const number=Players.numberAt(p,e.teamId,e.date);
+        return `<label class="${entry?"picked":""}"><span>${number?"№ "+number+" · ":""}${es(p.name)}${p.gk?" · ВР":""}
           ${info && info!=="Доступен"?`<small class="shared">${es(info)}</small>`:""}</span>
           <select class="in" data-roster="${p.id}"><option value="">Вне заявки</option>
           ${Object.entries(roles).map(([v,n])=>`<option value="${v}" ${entry?.role===v?"selected":""}>${n}</option>`).join("")}</select></label>`;
@@ -82,7 +83,7 @@ const Matches=(()=>{
       <div class="switcher">${Object.entries(sections).map(([key,title])=>`<button data-game="${key}" aria-pressed="${tab===key}">${title}</button>`).join("")}</div>
       <div class="pn game-body">${tab==="review"?`<div class="ca">${scoreField("ours","Наши голы")}${scoreField("theirs","Голы соперника")}
         ${e.eventStatus!=="done" && e.eventStatus!=="cancel"?'<button class="btn sm p" data-game="finish">Отметить проведённой</button>':""}</div>`:""}
-        ${tab==="squad"?roster(d):Object.entries(groups[tab]).map(([key,title])=>
+        ${tab==="squad"?roster(d,e):Object.entries(groups[tab]).map(([key,title])=>
           `<label class="f">${title}<textarea class="in" data-game-text="${key}" rows="4">${es(d[key])}</textarea></label>`).join("")}</div></section>`;
   }
   const current=()=>S.club.schedule?.find(e=>e.id===$("#game")?.dataset.id);

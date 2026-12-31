@@ -99,13 +99,7 @@ function vMesoEdit(m){
 
 function vClub(){if(rt().id==="tactics")return Tactics.view();
 if(rt().id==="depth")return Depth.view();
-var f=S.players.filter(function(p){return!p.gk}),g=S.players.filter(function(p){return p.gk}),n=Object.keys(U.sel).length;
-function tb(a,t,ig){return '<div class="pn rv"><h4>'+t+" · "+a.length+'</h4><table class="pt"><thead><tr><th style="width:32px"></th><th>Игрок</th><th style="width:88px">Год</th><th style="width:110px">Амплуа</th><th style="width:50px"></th></tr></thead><tbody>'+
-a.map(function(p){return '<tr><td><input type="checkbox" class="ck" data-c="sel" data-id="'+p.id+'"'+(U.sel[p.id]?" checked":"")+'></td><td><input class="in" data-b="p|'+p.id+'|name" value="'+es(p.name)+'"></td><td><input class="in" data-b="p|'+p.id+'|year" value="'+es(p.year||"")+'" placeholder="2014"></td><td><button class="chip'+(p.gk?" on":"")+'" data-a="gk" data-id="'+p.id+'">'+(p.gk?"Вратарь":"Полевой")+'</button></td><td><button class="ib dg" data-a="pdel" data-id="'+p.id+'">'+ic("trash","i s")+"</button></td></tr>"}).join("")+
-'</tbody></table><button class="btn sm" style="margin-top:10px" data-a="padd" data-gk="'+(ig?1:0)+'">'+ic("plus","i s")+"Добавить</button></div>"}
-return Tactics.tabs(false)+'<div class="vh rv"><div><div class="ab t"></div><h2>Состав клуба</h2><div class="sub">Общий список — переносится в бланк при создании занятия</div></div><button class="btn p" data-a="padd">'+ic("plus","i s")+"Игрок</button></div>"+
-(n?'<div class="bb" style="margin-top:14px"><b>'+n+'</b> выбрано<button class="btn sm p" data-a="to-board">На доску</button><button class="btn sm dg" data-a="bdel">'+ic("trash","i s")+'Удалить</button><button class="btn sm gh" data-a="bclr">Снять</button></div>':"")+
-'<div class="g g2" style="margin-top:15px">'+tb(f,"Полевые",0)+tb(g,"Вратари",1)+"</div>"}
+return Players.list()}
 
 /* ---------- БИБЛИОТЕКА ---------- */
 function libraryFilters(){
@@ -187,6 +181,7 @@ else if(r.p=="docs")v.innerHTML=vDocs();
 else if(r.p=="calendar")v.innerHTML=Calendar.view();
 else if(r.p=="matches")v.innerHTML=Matches.view(r.id);
 else if(r.p=="club")v.innerHTML=vClub();
+else if(r.p==="player")v.innerHTML=Players.view(r.id);
 else if(r.p=="lib")v.innerHTML=vLib();
 else if(r.p=="set")v.innerHTML=vSet();
 else if(r.p=="annual")v.innerHTML=r.id?Season.view(r.id):Planning.annual();
