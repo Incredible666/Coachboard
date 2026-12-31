@@ -18,7 +18,10 @@ const Players=(()=>{
   const empty=t=>`<p class="player-empty">${t}</p>`;
   const option=(value,label,current)=>`<option value="${es(value)}" ${value===current?"selected":""}>${es(label)}</option>`;
   function valid(p){
-    return (!p.birthDate || Season.validDay(p.birthDate)) &&
+    return (p.stays===undefined || Array.isArray(p.stays) && p.stays.every(t=>isRecord(t) &&
+      (t.teamId==="" || validId(t.teamId)) && (t.from==="" || Season.validDay(t.from)) &&
+      (t.to==="" || Season.validDay(t.to)) && (!t.to || t.from<=t.to))) &&
+      (!p.birthDate || Season.validDay(p.birthDate)) &&
       (!p.position || Object.hasOwn(Depth.labels,p.position)) &&
       (p.extraPositions===undefined || Array.isArray(p.extraPositions) &&
         p.extraPositions.every(k=>Object.hasOwn(Depth.labels,k) && k!==position(p)) &&
@@ -51,11 +54,13 @@ const Players=(()=>{
     const value=p.scout?.available;
     return `<span class="player-status" data-ready="${es(value)}">${es(value || "Не указана")}</span>`;
   }
-  function rows(){
+  function rows(ctx=Attendance.scope(planFilter)){
     const today=td(),q=Themes.fold(query).trim();
     const lines=S.players.slice().sort((a,b)=>Number(!!a.gk)-Number(!!b.gk)).map(p=>{
       const numbers=(p.numbers || []).filter(n=>planFilter?n.planId===planFilter:active(n,today)).sort(byDate);
-      if(planFilter && !numbers.length)return "";
+      const plan=ctx.selected;
+      if(plan && !numbers.length && !p.stays?.some(t=>t.teamId===plan.teamId &&
+          (!t.to || t.to>=Season.start(plan)) && (!t.from || t.from<=Season.end(plan))))return "";
       if(q){
         const fields=[p.name,positions(p),Depth.labels[position(p)],...(p.extraPositions || []).map(k=>Depth.labels[k]),...numbers.map(n=>team(n))];
         if(/^№?\d+$/.test(q)?!numbers.some(n=>n.number===Number(q.replace("№",""))):!Themes.fold(fields.join(" ")).includes(q))return "";
@@ -65,15 +70,16 @@ const Players=(()=>{
         <a href="#player/${p.id}">${shirt(numbers[0]?.number)}<span><b>${es(p.name || "Без имени")}</b>
           <small>${numbers.map((n,i)=>es(team(n))+(i?" · № "+n.number:"")+(planFilter?" · "+range(n):"")).join("<br>") || "Без номера"}</small></span></a>
         <span class="player-role">${es(positions(p))}</span><span class="player-age">${es(age(p))}</span>
-        <span class="player-foot">${es(Depth.profile(p).foot)}</span>${badge(p)}
+        <span class="player-foot">${es(Depth.profile(p).foot)}</span>${badge(p)}${Attendance.chip(p,ctx)}
         <button class="ib dg" data-a="pdel" data-id="${p.id}" aria-label="Удалить · ${es(p.name)}">${ic("trash","i s")}</button>
       </div>`;
     }).filter(Boolean);
-    return lines.length?`<div class="player-line player-columns"><span></span><span>Игрок · ${lines.length}</span><span>Позиции</span><span>Возраст</span><span class="player-foot">Нога</span><span>Доступность</span></div>`+lines.join(""):empty(S.players.length?"По этим условиям игроков нет.":"Добавьте первого игрока.");
+    return lines.length?`<div class="player-line player-columns"><span></span><span>Игрок · ${lines.length}</span><span>Позиции</span><span>Возраст</span><span class="player-foot">Нога</span><span>Доступность</span><span>Посещаемость</span></div>`+lines.join(""):empty(S.players.length?"По этим условиям игроков нет.":"Добавьте первого игрока.");
   }
   function list(){
     const count=Object.keys(U.sel).length,choices=plans();
     if(!choices.some(a=>a.id===planFilter))planFilter="";
+    const ctx=Attendance.scope(planFilter);
     return Tactics.tabs(false)+`<section id="players">
       <div class="vh"><h2>Состав клуба</h2><button class="btn p" data-a="padd">${ic("plus","i s")}Игрок</button></div>
       <div class="player-filter"><label class="sr">${ic("search")}<input type="search" class="in" id="playerQuery" value="${es(query)}" placeholder="Игрок, команда, позиция или номер" aria-label="Поиск игрока"></label>
@@ -81,7 +87,7 @@ const Players=(()=>{
        ${choices.map(a=>option(a.id,seasonChoice(a),planFilter)).join("")}</select></div>
       ${count?`<div class="bb"><b>Выбрано · ${count}</b><button class="btn sm p" data-a="to-board">На доску</button>
         <button class="btn sm dg" data-a="bdel">Удалить</button><button class="btn sm gh" data-a="bclr">Снять</button></div>`:""}
-      <div id="playerRows">${rows()}</div></section>`;
+      ${Attendance.filters(ctx)}<div id="playerRows">${rows(ctx)}</div></section>`;
   }
   function view(id){
     const p=member(id);
@@ -92,6 +98,8 @@ const Players=(()=>{
     const details=[["Дата рождения",p.birthDate?fmt(p.birthDate):p.year?p.year+" г.":"—"],["Возраст",age(p)],
       ["Основная позиция",Depth.labels[position(p)] || "Полевой"],["Другие позиции",p.extraPositions?.join(", ") || "—"],
       ["Ведущая нога",s.foot],["Доступность",s.available && p.scout?s.available:"Не указана"]];
+    for(const t of p.stays || [])details.push([Season.teamName(t.teamId) || "Клуб",
+      [t.from && "с "+fmt(t.from),t.to && "по "+fmt(t.to)].filter(Boolean).join(" ") || "Все даты"]);
     const history=numbers.map(n=>{
       const a=S.annual.find(x=>x.id===n.planId);
       return `<div class="number-line">${shirt(n.number)}<div><b>${es(team(n))}</b>
@@ -108,6 +116,7 @@ const Players=(()=>{
       <div class="profile-top">${shirt(current[0]?.number)}<div><h2>${es(p.name || "Без имени")}</h2>
       <p>${es([positions(p),...current.map((n,i)=>team(n)+(i?" · № "+n.number:""))].join(" · "))}</p></div>
       <button class="btn" data-player-action="edit">${ic("edit","i s")}Изменить профиль</button></div>
+      ${Attendance.profile(p,planFilter)}
       <div class="profile-grid">
         <section><h3>Об игроке</h3><dl>${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${es(value)}</dd></div>`).join("")}</dl></section>
         <section><div class="number-head"><h3>История номеров</h3>
@@ -146,6 +155,14 @@ const Players=(()=>{
     const item=p || {},s=Depth.profile(item),roles=Object.entries(Depth.labels);
     const select=(k,label,options)=>`<label>${label}<select class="in" name="${k}">${options.map(x=>option(x,typeof x==="number"?(x?x+" / 5":"Без оценки"):x,s[k])).join("")}</select></label>`;
     const scale=[0,1,2,3,4,5];
+    function tenure(t={}){
+      return `<div class="att-stay"><label>Команда<select class="in" name="team">
+        <option value="">Весь клуб</option>${Season.teams().map(x=>option(x.id,x.name,t.teamId)).join("")}
+        ${t.teamId && !Season.teamName(t.teamId)?option(t.teamId,"Прежняя команда",t.teamId):""}</select></label>
+        <label>Дата прихода<input class="in" name="from" type="date" value="${es(t.from)}"></label>
+        <label>Последний день<input class="in" name="to" type="date" value="${es(t.to)}"></label>
+        <button type="button" class="ib dg" aria-label="Убрать период">${ic("trash","i s")}</button></div>`;
+    }
     modal(`<form id="playerForm"><h3>${p?"Изменить профиль":"Новый игрок"}</h3>
       <label class="f">Фамилия и имя<input name="name" class="in" required value="${es(item.name)}"></label>
       <div class="mg"><label>Дата рождения<input class="in" type="date" name="birth" min="1900-01-01" max="${td()}" value="${es(item.birthDate)}"></label>
@@ -155,6 +172,9 @@ const Players=(()=>{
       ${select("foot","Ведущая нога",Depth.feet)}
       </div><fieldset><legend>Другие позиции</legend>${roles.map(([k,label])=>`<label title="${label}"><input type="checkbox" name="extra" value="${k}" ${item.extraPositions?.includes(k)?"checked":""}>${k}</label>`).join("")}</fieldset>
       <div class="mg">${select("available","Доступность",Depth.readiness)}${select("level","Уровень",scale)}${select("potential","Потенциал",scale)}</div>
+      <div id="attStays"><div class="number-head">Периоды в команде<button type="button" class="btn sm" id="attAddStay">${ic("plus","i s")}Период</button></div>
+        <p class="ms">Если указать периоды, посещаемость будет учитываться только в их пределах. Для действующего игрока оставьте последний день пустым.</p>
+        ${(item.stays || []).map(tenure).join("")}</div>
       <label class="f">Наблюдения тренера<textarea class="in" name="note" maxlength="400">${es(s.note)}</textarea></label>${controls}</form>`,true);
     const form=$("#playerForm"),f=form.elements;
     function update(){
@@ -165,12 +185,19 @@ const Players=(()=>{
         if(field.disabled)field.checked=false;
       }
     }
+    $("#attAddStay").onclick=()=>$("#attStays").insertAdjacentHTML("beforeend",tenure());
+    $("#attStays").onclick=e=>e.target.closest(".ib")?.closest(".att-stay").remove();
     form.onchange=update;update();
     form.onsubmit=e=>{
       e.preventDefault();
       const name=f.namedItem("name").value.trim();
       if(!name){form.querySelector("[role=alert]").textContent="Укажите имя игрока.";return}
-      commit(form,p,{...item,id:item.id || uid(),name,birthDate:f.birth.value,year:f.birth.value.slice(0,4) || f.year.value,
+      const stays=$$(".att-stay").map(row=>({teamId:row.querySelector("select").value,
+        from:row.querySelector("[name=from]").value,to:row.querySelector("[name=to]").value}));
+      if(stays.some(t=>t.to && t.from>t.to)){
+        form.querySelector("[role=alert]").textContent="Последний день в команде раньше даты прихода.";return;
+      }
+      commit(form,p,{...item,stays,id:item.id || uid(),name,birthDate:f.birth.value,year:f.birth.value.slice(0,4) || f.year.value,
         position:f.position.value,gk:f.position.value==="ВР",extraPositions:new FormData(form).getAll("extra"),
         scout:{...s,foot:f.foot.value,available:f.available.value,level:+f.level.value,potential:+f.potential.value,note:f.note.value}});
     };
@@ -235,9 +262,11 @@ const Players=(()=>{
   });
   document.addEventListener("change",e=>{
     if(e.target.id!=="playerSeason")return;
-    planFilter=e.target.value;$("#playerRows").innerHTML=rows();
+    planFilter=e.target.value;Attendance.selectSeason(planFilter);render(1);
   });
   document.addEventListener("click",e=>{
+    const chip=e.target.closest("[data-att-player]");
+    if(chip)return Attendance.breakdown(member(chip.dataset.attPlayer),planFilter);
     const button=e.target.closest("[data-player-action]");
     if(!button)return;
     const p=member(rt().id),action=button.dataset.playerAction;

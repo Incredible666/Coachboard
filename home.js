@@ -123,12 +123,10 @@ const Home=(()=>{
       row(m?"meedit/"+m.id:"meso",m?.name || "Мезоцикл",m?Season.goalsFor(m,{from:today,to:today}):"К мезоциклам");
   }
   function attendance(docs){
-    const done=docs.filter(d=>d.eventStatus==="done").slice(-5),filled=done.filter(d=>d.roster.length);
-    const roster=filled.flatMap(d=>d.roster),yes=roster.filter(p=>p.was).length;
-    const percent=roster.length?Math.round(100*yes/roster.length):0;
-    return heading(names.roster,ic("users"))+(filled.length?`<a class="attendance" href="#doc/${filled.at(-1).id}">
-      <strong>${percent}%</strong><small>${yes} из ${roster.length} посещений</small>
-      <div><i style="width:${percent}%"></i></div>Состав заполнен · ${filled.length} из ${done.length} последних занятий</a>`:
+    const t=Attendance.last(docs);
+    return heading(names.roster,ic("users"))+(t.recent.length?`<a class="attendance" href="#doc/${t.recent.at(-1).id}">
+      <strong>${t.rate}</strong><small>${t.visits} из ${t.total} посещений</small>
+      <div><i style="width:${t.total?t.visits*100/t.total:0}%"></i></div>Последние занятия · ${t.recent.length}${t.pending?" · Предварительно, уточнить "+t.pending:""}</a>`:
       '<p class="dash-empty">Здесь появится сводка по проведённым занятиям с составом.</p>');
   }
   function reminders(docs,events,today){

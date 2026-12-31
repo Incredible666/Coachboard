@@ -13,7 +13,7 @@ a=S.docs.filter(function(d){return(!q||Themes.fold([d.date,d.age,d.place,d.event
 a.sort(function(x,y){return U.sort=="date"?(y.date||"").localeCompare(x.date||""):U.sort=="upd"?y.upd-x.upd:x.age.localeCompare(y.age)});
 if(!a.length)return '<div class="empty rv">'+ic("practice","i x")+'<b>Занятий не найдено</b><span>Измените фильтры или создайте занятие.</span></div>';
 return '<div class="g sessions-list">'+a.map(d=>{
-  const pr=d.roster.filter(r=>r.was).length,tag=d.eventStatus || "unknown";
+  const tag=d.eventStatus || "unknown";
   const label=d.taskSource?.microId?"ТЗ "+(d.taskSource.slot===1?2:1)+" · ":"";
   const topics=Themes.taskLines(d);
   return `<article class="card pc session-row">
@@ -22,7 +22,7 @@ return '<div class="g sessions-list">'+a.map(d=>{
         <span class="session-status" data-status="${tag}">${Calendar.statuses[tag]}</span></div>
       <h3><a href="#doc/${d.id}">${label}${es(d.eventTitle || d.subject || "Тренировка")}</a></h3>
       <div class="mt">${es([Season.teamName(d.teamId),d.age,d.place].filter(Boolean).join(" · "))}</div>
-      <div class="mt"><span>${ic("users","i s")}${pr}/${d.roster.length}</span>
+      <div class="mt"><button class="att-open" data-att-doc="${d.id}">${ic("users","i s")}Посещаемость</button>
         <span>${ic("layers","i s")}${d.cards.length} ${pl(d.cards.length,"карточка","карточки","карточек")}</span>
         ${d.load?`<span>${ic("analytics","i s")}${es(d.load)}</span>`:""}</div>
     </div>
@@ -194,7 +194,7 @@ Home.remember(d);
 const oldSheet=keep && v.querySelector(".pw");
 const view=oldSheet && {left:oldSheet.scrollLeft,scale:Number(oldSheet.querySelector(".fp").style.zoom)};
 v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+'К занятиям</a><b class="d" style="font-size:15px">'+es(d.age)+" · "+sd(d.date)+'</b><span class="tg" style="color:var(--sk)">'+es(d.md)+'</span><span class="tg" style="color:var(--am)">'+es(d.load)+'</span><span class="tg">'+es(d.period)+'</span><span style="flex:1"></span><button id="sheetZoom" hidden class="btn sm" title="Сбросить масштаб конспекта"></button><span class="sd" id="sv"><i></i>Сохранено</span>'+
-'<button class="btn sm" data-a="cadd">'+ic("plus","i s")+'Карточка</button><button class="btn sm p" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm" data-a="dexp" data-id="'+d.id+'">'+ic("dl","i s")+'JSON</button><button class="btn sm dg" data-a="ddel" data-id="'+d.id+'">'+ic("trash","i s")+"</button></div>"+
+'<button class="btn sm" data-att-doc="'+d.id+'">'+ic("users","i s")+'Посещаемость</button><button class="btn sm" data-a="cadd">'+ic("plus","i s")+'Карточка</button><button class="btn sm p" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm" data-a="dexp" data-id="'+d.id+'">'+ic("dl","i s")+'JSON</button><button class="btn sm dg" data-a="ddel" data-id="'+d.id+'">'+ic("trash","i s")+"</button></div>"+
 Sessions.banner(d)+TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>";
 bindSheetZoom(v.querySelector(".pw"),view)}
 else{location.hash="#home";return}
@@ -209,7 +209,7 @@ n={id:uid(),type:"training",eventStatus:"plan",subject:"Поле",themeIds:[],pr
 coaches:"Безумов Е.С.\nМусагалиев Д.Р.\nКуфин Д.В.",load:load||"Высокая",regime:defaultRegimes[0],vol:"",md:md||"MD",
 gk:String(S.players.filter(function(x){return x.gk}).length),field:String(S.players.filter(function(x){return!x.gk}).length),period:c.periods[0],
 tasks:[],
-roster:S.players.map(function(x){return{pid:x.id,name:x.name,gk:x.gk,was:true,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false}}),
+roster:S.players.map(function(x){return{pid:x.id,name:x.name,gk:x.gk,was:false,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false}}),
 cards:[nc("П.Ч."),nc("О.Ч.1."),nc("О.Ч.2. – Основное упражнение"),nc("О.Ч.3.")],pre:"",post:"",
 an:{struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:"",out:""},upd:Date.now()};
 for(const line of tasks || []){

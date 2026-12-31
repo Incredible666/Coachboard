@@ -40,7 +40,7 @@ if(a=="newdoc"){newDoc();return}
 if(a=="pdf"){pdf(id);return}
 if(a=="dexp"){p=S.docs.filter(function(x){return x.id==id})[0];if(p)dl("tz-"+p.date+"-"+p.age+".json",Themes.exportDocs([p]));return}
 if(a=="ddup"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
-q=cl(p);q.id=uid();delete q.taskSource;q.eventStatus="plan";q.upd=Date.now();q.cards.forEach(function(x){x.id=uid()});S.docs.unshift(q);save();render(1);toast("Занятие продублировано");return}
+q=cl(p);q.id=uid();delete q.taskSource;q.eventStatus="plan";q.roster.forEach(Attendance.reset);q.upd=Date.now();q.cards.forEach(function(x){x.id=uid()});S.docs.unshift(q);save();render(1);toast("Занятие продублировано");return}
 if(a=="ddel"){p=S.docs.filter(function(x){return x.id==id})[0];if(!p)return;
 conf("Удалить занятие вместе с конспектом?",p.age+" · "+sd(p.date),"Удалить",function(){
 var relink=detachLinks(S.micro.flatMap(m=>m.days.flatMap(daySessions)),"docId",p.id);
@@ -63,9 +63,9 @@ if(e2&&c){delete c.taskOrder;c.themeIds=e2.themeIds.slice();c.desc=e2.desc;c.mu=
 if(a=="csave"){c=cd();if(c){e2=cl(c);delete e2.taskOrder;e2.id=uid();e2.name=c.title+" · "+(c.desc.split("\n")[0]||"упражнение");S.ex.push(e2);save();toast("Сохранено в библиотеку")}return}
 if(a=="rowadd"){rowAdd();return}
 if(a=="rowuse"){p=S.players.filter(function(x){return x.id==id})[0];
-if(p&&d){d.roster.push({pid:p.id,name:p.name,gk:p.gk,was:true,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false});save();mclose();render(1)}return}
+if(p&&d){d.roster.push({pid:p.id,name:p.name,gk:p.gk,was:false,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false});save();mclose();render(1)}return}
 if(a=="rownew"){nn=($("#rn").value||"").trim();if(!nn||!d){toast("Введите имя","err");return}
-d.roster.push({pid:uid(),name:nn,gk:false,was:true,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false});save();mclose();render(1);return}
+d.roster.push({pid:uid(),name:nn,gk:false,was:false,not:false,grp:false,reh:false,inj:false,ill:false,ivn:"",subj:"",t1:false,t2:false});save();mclose();render(1);return}
 if(a=="rowdel"){if(!d)return;i=d.roster.map(function(x){return x.pid}).indexOf(id);if(i<0)return;
 rm=d.roster.splice(i,1)[0];save();render(1);
 undot("Игрок убран",function(){var dd=S.docs.filter(function(x){return x.id==d.id})[0];if(dd)dd.roster.splice(Math.min(i,dd.roster.length),0,rm)});return}
@@ -191,6 +191,7 @@ if(k[0]=="s"){d=doc();if(!d)return;
 if(k[1].startsWith("prepTasks."))TopicUI.editTask(t,d,k[1].split(".")[1]);
 else st(d,k[1],t.value);
 if(k[1]==="stage")Priorities.refresh(d);
+if(k[1]==="duration" || k[1]==="time")Attendance.refreshMinutes(d);
 if(k[1]==="date" || k[1]==="age"){
   const old=$("#app .meso-hint"),link=$("#app .plan-link");
   old?.remove();link?.remove();
@@ -235,8 +236,6 @@ if(t.dataset.c=="sel"){if(t.checked)U.sel[t.dataset.id]=1;else delete U.sel[t.da
 if(t.dataset.k){k=t.dataset.k.split("|");if(k[0]!="r")return;
 d=doc();if(!d)return;r=d.roster.filter(function(x){return x.pid==k[1]})[0];if(!r)return;
 r[k[2]]=t.checked;tr=t.closest("tr");
-if(k[2]=="was"&&t.checked){r.not=false;o2=tr&&tr.querySelector('[data-k="r|'+k[1]+'|not"]');if(o2)o2.checked=false}
-if(k[2]=="not"&&t.checked){r.was=false;o2=tr&&tr.querySelector('[data-k="r|'+k[1]+'|was"]');if(o2)o2.checked=false}
 if(k[2]=="t1"||k[2]=="t2"){other=k[2]=="t1"?"t2":"t1";
 if(t.checked){r[other]=false;o2=tr&&tr.querySelector('[data-k="r|'+k[1]+"|"+other+'"]');if(o2){o2.checked=false;o2.parentNode.className=""}}
 t.parentNode.className=t.checked?k[2]:""}

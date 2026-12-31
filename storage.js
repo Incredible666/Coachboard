@@ -62,7 +62,7 @@ function validCard(card){
 function validDoc(d){
   return Calendar.validDoc(d) && typeof d.age==="string" && validDateField(d.date) &&
     Array.isArray(d.tasks) && d.tasks.every(t=>typeof t==="string") &&
-    Array.isArray(d.roster) && d.roster.every(r=>isRecord(r) && validId(r.pid)) &&
+    Array.isArray(d.roster) && d.roster.every(r=>isRecord(r) && validId(r.pid) && Attendance.valid(r.attendance)) &&
     isRecord(d.an) && validCollection(d.cards,validCard);
 }
 

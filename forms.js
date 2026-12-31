@@ -19,7 +19,7 @@ var fl=d.roster.filter(function(r){return!r.gk}),
 function row(r,n){return '<tr><td class="fnm">'+(n+1)+") "+
 (!PR && S.players.some(p=>p.id===r.pid)?'<a class="sheet-player" href="#player/'+r.pid+'/'+d.id+'">'+es(r.name)+'</a>':es(r.name))+
 (PR?"":' <button data-a="rowdel" data-id="'+r.pid+'" style="color:#c00;border:none;background:none;cursor:pointer;font-size:7pt">×</button>')+
-"</td><td>"+CK(r.was,"r|"+r.pid+"|was")+"</td><td>"+CK(r.not,"r|"+r.pid+"|not")+"</td><td>"+CK(r.grp,"r|"+r.pid+"|grp")+"</td><td>"+CK(r.reh,"r|"+r.pid+"|reh")+"</td><td>"+CK(r.inj,"r|"+r.pid+"|inj")+"</td><td>"+CK(r.ill,"r|"+r.pid+"|ill")+"</td><td>"+F(r.ivn,"r|"+r.pid+"|ivn")+"</td><td>"+F(r.subj,"r|"+r.pid+"|subj")+'</td><td class="'+(r.t1?"t1":"")+'">'+CK(r.t1,"r|"+r.pid+"|t1")+'</td><td class="'+(r.t2?"t2":"")+'">'+CK(r.t2,"r|"+r.pid+"|t2")+"</td></tr>"}
+"</td>"+Attendance.sheet(d,r,PR)+"<td>"+F(r.ivn,"r|"+r.pid+"|ivn")+"</td><td>"+F(r.subj,"r|"+r.pid+"|subj")+'</td><td class="'+(r.t1?"t1":"")+'">'+CK(r.t1,"r|"+r.pid+"|t1")+'</td><td class="'+(r.t2?"t2":"")+'">'+CK(r.t2,"r|"+r.pid+"|t2")+"</td></tr>"}
 
 function sp(n,k){var o="",j;for(j=0;j<n;j++)o+='<tr><td class="fnm">'+(k+j+1)+")</td>"+"<td></td>".repeat(10)+"</tr>";return o}
 
@@ -66,7 +66,7 @@ var p1='<div class="fpg">'+
 '<tr><td colspan="2" class="fc">Режим</td><td colspan="2" class="fc">День по МЦ</td><td class="fc">Полевых</td></tr>'+
 '<tr><td colspan="2">'+F(d.regime,"s|regime")+'</td><td colspan="2">'+F(d.md,"s|md")+"</td><td>"+F(d.field,"s|field")+"</td></tr></table>"+
 '<table class="ft fti" style="margin-bottom:1.6mm"><colgroup><col style="width:26%"><col style="width:6%"><col style="width:6%"><col style="width:7%"><col style="width:8%"><col style="width:6%"><col style="width:6%"><col style="width:12%"><col style="width:12%"><col style="width:5.5%"><col style="width:5.5%"></colgroup>'+
-'<tr><th rowspan="2" style="font-size:'+(PR?"7pt":"9pt")+'">Игроки</th><th colspan="2">Присутствие на занятии</th><th rowspan="2">Общая<br>группа</th><th rowspan="2">Реабилита-<br>ция</th><th rowspan="2">Травма</th><th rowspan="2">Болезнь</th><th rowspan="2">ИВН на последней<br>тренировке</th><th rowspan="2">Субъективное<br>состояние</th><th colspan="2" style="font-size:'+(PR?"7pt":"9pt")+'">Команды</th></tr><tr><th>Был</th><th>Не был</th></tr>'+
+'<tr><th rowspan="2" style="font-size:'+(PR?"7pt":"9pt")+'">Игроки</th><th colspan="2" rowspan="2">Участие</th><th colspan="2" rowspan="2">Режим / причина</th><th colspan="2" rowspan="2">Минуты<br>факт / план</th><th rowspan="2">ИВН на последней<br>тренировке</th><th rowspan="2">Субъективное<br>состояние</th><th colspan="2" style="font-size:'+(PR?"7pt":"9pt")+'">Команды</th></tr><tr><th>1</th><th>2</th></tr>'+
 '<tr><td colspan="11" class="fgr">Полевые</td></tr>'+fl.map(row).join("")+sp(Math.max(0,23-fl.length),fl.length)+
 '<tr><td colspan="11" class="fgr">Вратари</td></tr>'+gk.map(row).join("")+sp(Math.max(0,4-gk.length),gk.length)+"</table>"+
 '<table class="ft fti"><tr><td colspan="3" class="fgr" style="font-size:'+(PR?"6.6pt":"8pt")+'">Анализ ТЗ</td></tr>'+an+

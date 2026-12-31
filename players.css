@@ -3,7 +3,7 @@
 .player-filter{margin:18px 0}
 .player-filter select{width:auto;max-width:48%}
 #playerRows,.profile-grid>section,.profile-top{border:1px solid var(--ln);border-radius:16px;background:var(--sf);overflow:hidden}
-.player-line{display:grid;grid-template-columns:20px minmax(200px,2fr) minmax(96px,1fr) 97px 100px 131px 34px;gap:12px;align-items:center;font-size:13px;padding:12px 18px;overflow-wrap:anywhere}
+.player-line{display:grid;grid-template-columns:20px minmax(200px,2fr) minmax(85px,1fr) 82px 85px 112px 119px 34px;gap:12px;align-items:center;font-size:13px;padding:12px 18px;overflow-wrap:anywhere}
 .player-line+.player-line,.number-line+.number-line,.player-event+.player-event{border-top:1px solid var(--ln)}
 .player-line:hover{background:var(--s2)}
 .player-line a,.player-event b{font-size:14px;min-width:0}
@@ -57,8 +57,8 @@
 #playerForm fieldset label:has(:disabled){opacity:.42}
 #playerForm input[type=checkbox]{accent-color:var(--li)}
 #removeNumber{justify-self:start}
-@media(max-width:1100px){
- .player-line{grid-template-columns:20px minmax(160px,2fr) 1fr 85px 115px 32px;padding:12px}
+@media(max-width:1200px){
+ .player-line{grid-template-columns:20px minmax(160px,2fr) 1fr 68px 104px 104px 32px;padding:12px}
  .player-foot{display:none}
  .profile-grid{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr)}
  .profile-grid>section{padding:16px}
@@ -67,7 +67,7 @@
 @media(max-width:920px){
  .profile-grid{grid-template-columns:minmax(0,1fr)}
 }
-@media(max-width:740px){
+@media(max-width:960px){
  .player-filter{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
  .player-filter select{width:100%;max-width:100%}
  .player-line{grid-template-columns:20px 1fr auto 32px;gap:7px 9px;padding:14px 10px}
@@ -76,7 +76,7 @@
  .player-line .ib{grid-area:1/4}
  .player-role{grid-column:2/3}
  .player-age{grid-column:3/5;justify-self:end}
- .player-status{grid-column:2/-1}
+ .player-status{grid-column:2/3}
  .profile-top{padding:16px;gap:12px;display:grid;grid-template-columns:auto minmax(0,1fr)}
  .profile-top .jersey{width:57px;height:60px;font-size:20px}
  .profile-top button{grid-column:1/-1;width:100%}
