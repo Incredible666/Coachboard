@@ -939,7 +939,12 @@ body:has(#priorities[open]){overflow:hidden}
 .period-item:hover{background:var(--s2);color:var(--li)}
 .period-item>span{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
 .period-item small{color:var(--mu);white-space:pre-wrap;font-size:13px}
-#periodForm [role=alert],#monthForm [role=alert]{color:var(--re);font-size:13px}
+.season-blocks{display:flex;flex-wrap:wrap;gap:7px}
+.season-blocks a{white-space:normal;overflow-wrap:anywhere}
+#seasonBlocks ol{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;padding:0}
+#seasonBlocks .period-item>span{flex-wrap:wrap;gap:4px}
+#seasonBlocks .ma{position:sticky;bottom:0;background:var(--sf);padding:10px;align-items:center;font-size:13px}
+#seasonBlocks [role=alert],#periodForm [role=alert],#monthForm [role=alert]{color:var(--re);font-size:13px}
 .season-tabs,.season-months{background:var(--sf);border:1px solid var(--ln);border-radius:14px;gap:4px;padding:4px}
 .season-tabs button,.season-months button{flex:1 0 auto;font-size:13px;font-weight:650;padding:9px 10px;border-radius:10px;color:var(--mu)}
 .season-months{display:grid;grid-template-columns:repeat(12,1fr)}

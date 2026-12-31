@@ -56,6 +56,7 @@ var Planning=(()=>{
       plan.from=microDate(plan.to,1);
       plan.to=microDate(plan.from,span-1);
       delete plan.taskSource;
+      delete plan.periodSource;
       if(micro){
         plan.weekNo=Number(plan.weekNo)+1;
         plan.days.forEach(day=>{unlinkDay(day);delete day.taskSource});
@@ -75,7 +76,7 @@ var Planning=(()=>{
       '<div class="mg">'+(cycle?
         '<div class="f"><label for="planFrom">Дата начала</label><input class="in" type="date" id="planFrom" min="1001-01-01" max="9998-12-31" required value="'+plan.from+'"></div>'+
         (micro?'<div class="f"><label for="planDays">Дней в микроцикле</label><input class="in" type="number" id="planDays" min="1" max="366" required value="'+plan.days.length+'"></div>':'')+
-        '<div class="f"><label for="planTo">Дата окончания</label><input class="in" type="date" id="planTo" required max="9999-12-31" value="'+plan.to+'" '+(micro?'readonly':'')+'></div>'+
+        '<div class="f"><label for="planTo">Дата окончания</label><input class="in" type="date" id="planTo" required max="9999-12-31" value="'+plan.to+'" '+(micro || plan.periodSource?'readonly':'')+'></div>'+
         (micro?'<div class="f"><label for="planWeek">Номер недели</label><input class="in" type="number" min="1" id="planWeek" required value="'+Number(plan.weekNo)+'"></div>':''):
         '<div class="f"><label for="planYear">Календарный год</label><input class="in" type="number" id="planYear" min="1000" max="9999" required value="'+plan.year+'"></div>')+
       '<div class="f"><label for="planAge">Возраст</label><select class="in" id="planAge">'+ageOptions(plan.age)+'</select></div></div>'+
@@ -97,6 +98,7 @@ var Planning=(()=>{
       const start=$("#planFrom"),end=$("#planTo"),days=$("#planDays"),confirm=$("#shrink input");
       const updateEnd=()=>{
         if(micro)end.value=start.value && days.validity.valid?microDate(start.value,days.valueAsNumber-1):"";
+        else if(plan.periodSource)end.value=start.value?microDate(start.value,27):"";
         else end.min=start.value;
         count=micro?days.valueAsNumber:periodWeeks(start.value,end.value);
         if(micro && !original){
@@ -114,7 +116,7 @@ var Planning=(()=>{
         $("#shrink").hidden=!shrink;
         confirm.required=shrink;
         confirm.checked=false;
-        $("#cycleInfo").textContent=(!micro && count>0?"Недель в блоке с учётом неполных · "+count+". ":"")+
+        $("#cycleInfo").textContent=(plan.periodSource?"Мезоцикл из годового плана · 28 дней. При смене дат, команды или возраста связь с планом снимется.":!micro && count>0?"Недель в блоке с учётом неполных · "+count+". ":"")+
           (copy?"Копируются только план и задачи. События остаются на своих датах.":micro?"События подбираются по дате и возрасту. При сдвиге цикла они останутся в календаре на исходных датах.":"");
       };
       start.oninput=updateEnd;
@@ -150,7 +152,11 @@ var Planning=(()=>{
             delete candidate.taskSource;
           }
           redate(candidate);
-        }else candidate.goals=$("#planGoals").value.trim();
+        }else{
+          candidate.goals=$("#planGoals").value.trim();
+          if(candidate.periodSource && (candidate.from!==original.from || candidate.age!==original.age ||
+            (candidate.teamId || "")!==(original.teamId || "")))delete candidate.periodSource;
+        }
       }else{
         candidate.goals=$("#planGoals").value.trim();
         error.textContent=Season.configure(candidate) || "";

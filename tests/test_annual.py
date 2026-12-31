@@ -319,3 +319,106 @@ class Season(BrowserCase):
         self.confirm()
         self.reload()
         self.assertEqual(self.state()['annual'][0], {**plan, 'themeIds': []})
+
+    def test_four_week_blocks_across_periods(self):
+        p = self.page
+        p.set_viewport_size(dict(width=390, height=844))
+        p.evaluate("""() => {
+            S.club.planTeams=[{id:'north',name:'Север'},{id:'south',name:'Юг'}];
+            S.annual=[{id:'season',year:2026,age:'U12',teamId:'north',
+                from:'2026-11-01',to:'2027-01-20',periods:[
+                {id:'b',name:'Соревновательный',from:'2026-12-27',to:'2027-01-20',goals:'Прессинг'},
+                {id:'a',name:'Подготовительный',from:'2026-11-15',to:'2026-12-26',goals:'Баланс'}]}];
+            S.meso[0].teamId='south';
+            S.club.schedule=Array.from({length:25},(_,i)=>({id:'game'+i,teamId:'north',
+                date:microDate('2026-11-15',i*2),age:'U12',type:'match',subject:'Официальный',
+                eventTitle:'Игра',eventStatus:'plan',time:'',eventNotes:'',place:''}));
+            location.hash='annual/season'
+        }""")
+        original = self.state()
+        p.click('[data-season=meso]')
+        self.assertEqual(p.locator('#seasonBlocks li').count(), 3)
+        self.assertIn('Окончание за пределами сезона', p.inner_text('#seasonBlocks'))
+        self.assertTrue(p.evaluate("""() => {
+            const box=document.querySelector('.mo');
+            return box.scrollWidth<=box.clientWidth && box.getBoundingClientRect().right<=innerWidth
+        }"""))
+        p.click('#seasonBlocks [data-a=mclose]')
+        self.assertEqual(self.state()['meso'], original['meso'])
+        p.click('[data-mode=year]')
+        p.click('[data-season=meso]')
+        p.evaluate('window.realPersist=persistDraft; persistDraft=async()=>false')
+        p.click('#seasonBlocks [type=submit]')
+        self.assertIn('Не удалось', p.inner_text('#seasonBlocks [role=alert]'))
+        self.assertEqual(self.state()['meso'], original['meso'])
+        p.evaluate('persistDraft=window.realPersist')
+        p.click('#seasonBlocks [type=submit]')
+        p.wait_for_selector('.season-blocks a')
+        self.assertEqual(p.locator('.season-blocks a').count(), 3)
+        self.reload()
+        saved = self.state()
+        blocks = saved['meso'][:3]
+        self.assertEqual([(b['from'], b['to']) for b in blocks], [
+            ('2026-11-15', '2026-12-12'), ('2026-12-13', '2027-01-09'), ('2027-01-10', '2027-02-06')])
+        self.assertTrue(all(len(b['weeks']) == 4 and b['teamId'] == 'north' and b['age'] == 'U12' for b in blocks))
+        self.assertEqual(saved['meso'][3:], original['meso'])
+        self.assertEqual(saved['club']['schedule'], original['club']['schedule'])
+        self.assertEqual(blocks[0]['goals'], 'Баланс')
+        self.assertIn('Баланс', blocks[1]['goals'])
+        self.assertIn('Прессинг', blocks[1]['goals'])
+        self.assertEqual(blocks[2]['goals'], 'Прессинг')
+        self.assertEqual(p.evaluate("""['2026-12-26','2026-12-27'].map(date=>
+            Season.goalsFor(S.meso[1],{from:date,to:date}))"""), ['Баланс', 'Прессинг'])
+        self.assertTrue(p.evaluate('!!normState(cl(fullBackup()))'))
+        self.assertFalse(p.evaluate("""() => {
+            const b=cl(fullBackup());b.meso[1].periodSource.periods[0].to='2027-01-01';
+            return !!normState(b)
+        }"""))
+        p.click('[data-season=meso]')
+        self.assertEqual(p.locator('#seasonBlocks [type=submit]').count(), 0)
+        p.keyboard.press('Escape')
+        p.evaluate("""() => {
+            S.meso[1].weeks[0].microId=S.micro[0].id;
+            S.meso[1].weeks[0].focus='Моя тема';
+            S.meso[2].goals='Своя цель';
+            S.annual[0].periods[0].goals='Отбор';
+        }""")
+        before = self.state()
+        p.click('[data-season=meso]')
+        self.assertIn('цели тренера сохранятся', p.inner_text('#seasonBlocks'))
+        p.click('#seasonBlocks [type=submit]')
+        p.wait_for_selector('#seasonBlocks', state='hidden')
+        self.reload()
+        after = self.state()
+        self.assertEqual([m['id'] for m in after['meso']], [m['id'] for m in saved['meso']])
+        self.assertEqual(after['meso'][1]['weeks'], before['meso'][1]['weeks'])
+        self.assertIn('Отбор', after['meso'][1]['goals'])
+        self.assertEqual(after['meso'][2]['goals'], 'Своя цель')
+        for key in ('docs', 'micro'):
+            self.assertEqual(after[key], before[key])
+
+    def test_short_periods_and_manual_block(self):
+        p = self.page
+        p.evaluate("""() => {
+            S.annual=[{id:'a',year:2028,age:'U12',periods:[
+                {id:'p1',name:'Сбор',from:'2028-02-28',to:'2028-02-28',goals:''},
+                {id:'p2',name:'Игры',from:'2028-02-29',to:'2028-03-04',goals:''},
+                {id:'p3',name:'Отдых',from:'2028-03-05',to:'2028-04-23',goals:''}]}];
+            S.meso=[{...newMeso(),name:'Вручную',age:'U12',from:'2028-04-01',to:'2028-04-28'}];
+            location.hash='annual/a'
+        }""")
+        manual = self.state()['meso'][0]
+        p.click('[data-season=meso]')
+        self.assertEqual(p.locator('#seasonBlocks li').count(), 2)
+        self.assertIn('Пропустить', p.inner_text('#seasonBlocks'))
+        p.click('#seasonBlocks [type=submit]')
+        p.wait_for_selector('.season-blocks a')
+        block, kept = self.state()['meso']
+        self.assertEqual(kept, manual)
+        self.assertEqual(block['to'], '2028-03-26')
+        self.assertEqual(len(block['periodSource']['periods']), 3)
+        p.click('.season-blocks a')
+        p.click('[data-a=messetup]')
+        p.fill('#planFrom', '2028-02-29')
+        self.assertEqual(p.input_value('#planTo'), '2028-03-27')
+        self.assertTrue(p.locator('#planTo').evaluate('el=>el.readOnly'))

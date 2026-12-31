@@ -281,15 +281,13 @@ var Themes=(()=>{
     }
     if(state.club.planTeams!==undefined && !validCollection(state.club.planTeams,
       t=>typeof t.name==="string" && !!t.name.trim()))return false;
-    const validDay=d=>typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
-      Number.isFinite(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
     if(state.annual===undefined)state.annual=[];
     if(!validCollection(state.annual,a=>Number.isInteger(a.year) && typeof a.age==="string" &&
       (a.seasonId===undefined || validId(a.seasonId)) &&
       (!a.teamId || state.club.planTeams?.some(t=>t.id===a.teamId)) &&
-      ((a.from===undefined && a.to===undefined) || (validDay(a.from) && validDay(a.to) &&
+      ((a.from===undefined && a.to===undefined) || (Season.validDay(a.from) && Season.validDay(a.to) &&
         a.from<=a.to && ym(a.from).y===a.year && ym(a.to).y<=a.year+1)) &&
-      Season.validPeriods(a,validDay) &&
+      Season.validPeriods(a) &&
       [a.name,a.goals].every(value=>value===undefined || typeof value==="string") &&
       (a.months===undefined || (Array.isArray(a.months) && [12,24].includes(a.months.length) &&
         a.months.every(m=>isRecord(m) && typeof m.goals==="string" && typeof m.period==="string" &&

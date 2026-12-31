@@ -85,6 +85,12 @@ function validMicro(m){
 }
 
 function validMeso(m){
+  if(m.periodSource!==undefined){
+    const src=m.periodSource;
+    if(!isRecord(src) || !validId(src.annualId) || !Array.isArray(src.periods) || !src.periods.length ||
+      !Season.validDay(m.from) || !Season.validDay(m.to) || m.to!==microDate(m.from,27) || m.weeks?.length!==4 ||
+      !Season.validPeriods({from:m.from,to:m.to,periods:src.periods}))return false;
+  }
   return validDateField(m.from) && validDateField(m.to) &&
     typeof m.goals==="string" && Array.isArray(m.weeks) &&
     m.weeks.every(w=>isRecord(w) && (!w.microId || validId(w.microId)) &&

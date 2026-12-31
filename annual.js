@@ -156,7 +156,9 @@ const Season=(()=>{
       if(p.months[slot.i])p.months[slot.i].period=exact?.name || "";
     }
   }
-  function validPeriods(p,validDay){
+  const validDay=d=>typeof d==="string" && /^\d{4}-\d{2}-\d{2}$/.test(d) &&
+    Number.isFinite(Date.parse(d)) && new Date(d).toISOString().startsWith(d);
+  function validPeriods(p){
     if(p.periods===undefined)return true;
     if(!validCollection(p.periods,r=>typeof r.name==="string" && r.name.trim() && typeof r.goals==="string" &&
       validDay(r.from) && validDay(r.to) && r.from<=r.to && includes(p,r.from) && includes(p,r.to)))return false;
@@ -221,10 +223,12 @@ const Season=(()=>{
   }
 
   function periodPanel(plan,rows){
-    const range=windowFor(plan),periods=periodsOf(plan).filter(r=>overlaps(r,range));
+    const range=windowFor(plan),all=periodsOf(plan),periods=all.filter(r=>overlaps(r,range));
+    const blocks=S.meso.filter(m=>m.periodSource?.annualId===plan.id && overlaps(m,range)).sort(byDate);
     return `<section class="season-periods pn">
       <div class="season-line"><strong>Периоды сезона</strong>
         <div class="season-line">
+        ${all.length?'<button class="btn sm p" data-season="meso">Создать мезоциклы</button>':""}
         <button class="btn sm gh" data-season="calendar">${ic("calendar","i s")}В календарь</button>
         ${gap(range,periods)?'<button class="btn sm" data-season="period">'+ic("plus","i s")+'Период</button>':""}</div>
       </div>
@@ -233,8 +237,93 @@ const Season=(()=>{
           <span>${dates(r)} ${ic("edit","i s")}</span><b>${es(r.name)}</b>
           ${r.goals?`<small>${es(r.goals)}</small>`:""}
         </button>`).join("")}</div>`:`<small>На ${mode==="month"?"этот месяц":"этот сезон"} периоды пока не заданы.</small>`}
+      ${blocks.length?`<div class="season-blocks">${blocks.map(m=>
+        `<a class="btn sm" href="#meedit/${m.id}">${es(m.name)} · ${dates(m)} ${ic("chevron","i s")}</a>`).join("")}</div>`:""}
       ${mode==="year"?`<small>Игры и матчи · ${rows.filter(Calendar.isMatch).length} &nbsp; Выходные и отпуска · ${rows.filter(e=>e.type==="off").length}</small>`:""}
     </section>`;
+  }
+
+  // Даты отрезков нужны и после изменения годового плана, до новой сверки.
+  function periodGoals(parts){
+    return parts.filter(r=>r.goals).map(r=>parts.length===1?r.goals:
+      dates(r)+" · "+r.name+" — "+r.goals).join("\n");
+  }
+  function goalsFor(m,range){
+    const parts=m.periodSource?.periods;
+    if(!parts || m.goals!==periodGoals(parts))return m.goals;
+    return periodGoals(parts.filter(r=>overlaps(r,range)));
+  }
+  function blockRanges(plan){
+    const periods=periodsOf(plan),blocks=[];
+    let from;
+    for(const period of periods){
+      // Не начинаем новый блок в свободном промежутке. Начатый всегда длится 28 дней.
+      if(!from || from<period.from)from=period.from;
+      while(from<=period.to){
+        const to=microDate(from,27);
+        if(to.length!==10)return null;
+        const parts=periods.filter(r=>overlaps(r,{from,to})).map(r=>({
+          id:r.id,name:r.name,goals:r.goals,from:r.from<from?from:r.from,to:r.to>to?to:r.to
+        }));
+        blocks.push({from,to,periodSource:{annualId:plan.id,periods:parts}});
+        if(to>=periods.at(-1).to)return blocks;
+        from=microDate(to,1);
+      }
+    }
+    return blocks;
+  }
+  function generateBlocks(plan){
+    const ranges=blockRanges(plan);
+    if(!ranges)return toast("Последний мезоцикл выходит за пределы 9999 года.","err");
+    const existing=S.meso.filter(m=>plan.teamId?m.teamId===plan.teamId:!m.teamId && m.age===plan.age);
+    const additions=[],updates=new Map();
+    const cards=ranges.map((range,i)=>{
+      const {from,to,periodSource}=range,parts=periodSource.periods;
+      const goals=periodGoals(parts),busy=existing.filter(m=>overlaps(m,range));
+      const old=busy[0],name="Мезоцикл "+(i+1);
+      let status;
+      if(!old){
+        additions.push({...newMeso(),...range,name,goals,age:plan.age,teamId:plan.teamId || "",
+          weeks:Array.from({length:4},(_,j)=>blankWeek(j))});
+        status="Создать";
+      }else if(busy.length===1 && old.from===from && old.to===to && old.periodSource?.annualId===plan.id){
+        const manual=old.goals!==periodGoals(old.periodSource.periods);
+        const changed=JSON.stringify(old.periodSource.periods)!==JSON.stringify(parts) || old.age!==plan.age;
+        if(changed)updates.set(old,{...old,periodSource,age:plan.age,goals:manual?old.goals:goals,upd:Date.now()});
+        status=(changed?"Обновить":"Без изменений")+(manual?" · цели тренера сохранятся":"");
+      }else{
+        status="Пропустить · занято";
+      }
+      return `<li class="period-item" style="--period-color:var(--${periodColor(parts[0])})">
+        <span>№ ${i+1} · ${dates(range)} <strong>${status}</strong></span>
+        ${parts.map(r=>`<div><b>${es(r.name)}</b> · ${dates(r)}${r.goals?`<small>${es(r.goals)}</small>`:""}</div>`).join("")}
+        ${to>end(plan)?"<b>Окончание за пределами сезона</b>":""}
+        ${busy.map(m=>`<small>В плане · ${es(m.name)} · ${dates(m)}${m.goals && m.goals!==goals?"\n"+es(m.goals):""}</small>`).join("")}
+      </li>`;
+    });
+    const changes=additions.length+updates.size;
+    modal(`<form id="seasonBlocks"><h3>Мезоциклы на сезон</h3>
+      <p class="ms">${es(caption(plan))} · По 4 недели с начала первого периода. Смена периода не прерывает блок. Занятия и связи с микроциклами сохранятся.</p>
+      <ol>${cards.join("")}</ol>
+      <p role="alert"></p>
+      <div class="ma"><b>Новых · ${additions.length} &nbsp; Обновить · ${updates.size}</b>
+        <button type="button" class="btn gh" data-a="mclose">${changes?"Отмена":"Закрыть"}</button>
+        ${changes?'<button class="btn p" type="submit">Применить</button>':""}</div></form>`);
+    const form=$("#seasonBlocks"),source=S.meso;
+    form.onsubmit=async ev=>{
+      ev.preventDefault();
+      if(!changes || form.inert)return;
+      if(source!==S.meso || !S.annual.includes(plan))return toast("Откройте расчёт заново. Данные изменились.","err");
+      const meso=[...additions,...S.meso.map(m=>updates.get(m) || m)];
+      if(!await Calendar.commit({...S,meso},form)){
+        form.querySelector("[role=alert]").textContent="Не удалось сохранить мезоциклы. Повторите попытку.";
+        return;
+      }
+      mclose();
+      mode="year";
+      render(1);
+      toast("Мезоциклы сохранены");
+    };
   }
 
   function matrix(months,map,preview,visible){
@@ -384,6 +473,7 @@ const Season=(()=>{
     const plan=S.annual.find(p=>p.id===rt().id);
     if(!plan)return;
     if(season==="goals")return goals(plan);
+    if(season==="meso")return generateBlocks(plan);
     if(season==="period")return editPeriod(plan,button.dataset.period);
     if(season==="calendar")return Calendar.openSeason(plan,windowFor(plan).from);
     if(season==="add"){
@@ -397,5 +487,5 @@ const Season=(()=>{
     }
   });
   return {fields,configure,withTeam,caption,teams,teamName,view,options,bindOptions,populate,weeks,
-    periodsOf,validPeriods,dates,periodColor,includes,belongs};
+    periodsOf,validDay,validPeriods,dates,periodColor,includes,belongs,goalsFor};
 })();

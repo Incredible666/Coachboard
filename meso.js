@@ -202,7 +202,7 @@ const Meso=(()=>{
     const n=number(m,date),i=Math.floor(n/7),events=rows(m,date);
     if(!m.weeks[i])return "";
     const {w,topic,focus,exercises,extra,day}=details(m,i,n%7,events);
-    const list=[["Тема недели",topic],["Цели",m.goals],["Режим нагрузки",weekValue(w,"regime")],["Принцип",weekValue(w,"principle")],
+    const list=[["Тема недели",topic],["Цели",Season.goalsFor(m,{from:date,to:date})],["Режим нагрузки",weekValue(w,"regime")],["Принцип",weekValue(w,"principle")],
       ["По календарю",events.filter(e=>e.type!=="training").map(Sessions.eventTitle).join(", ")],
       ["Задача дня",focus],[day.exercises?"Упражнения":"Вариант упражнений",exercises],["Дополнительно",extra]];
     const count=existing && day.exercises && planned(day,exercises,existing.cards).length;
@@ -402,7 +402,7 @@ const Meso=(()=>{
     });
     if(!linked.size)return;
     micro.taskSource={mesoId:m.id,week:[...linked][0]};
-    for(const t of new Set([...goals,m.goals].filter(Boolean))){
+    for(const t of new Set([...goals,Season.goalsFor(m,micro)].filter(Boolean))){
       const free=micro.goals.find(g=>!g.t);
       if(free)free.t=t;
     }

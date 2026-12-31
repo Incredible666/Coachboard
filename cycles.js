@@ -84,11 +84,12 @@ const Cycles=(()=>{
     const w=block.weeks[index],m=S.micro.find(x=>x.id===w.microId);
     if(!m)return toast("Сначала выберите микроцикл","info");
     const topics={themeIds:distinct([...block.themeIds,...w.themeIds || []])};
-    const goals=distinct([w.focus,block.goals]).filter(t=>!m.goals.some(g=>g.t===t));
+    const blockGoals=Season.goalsFor(block,m);
+    const goals=distinct([w.focus,blockGoals]).filter(t=>!m.goals.some(g=>g.t===t));
     const suggested=m.goals.map(g=>g.t || goals.shift() || "");
     if(goals.length)suggested[0]=[suggested[0],...goals].join(" · ");
     modal(`<form id="toMicro"><h3>Задачи микроцикла</h3><p class="ms">${es(m.name)} · ${sd(m.from)} – ${sd(m.to)} · ${es(m.age)}</p>
-      <p>Тема недели · ${es(Meso.weekValue(w,"focus") || "—")}</p><p>Цели блока · ${es(block.goals || "—")}</p>
+      <p>Тема недели · ${es(Meso.weekValue(w,"focus") || "—")}</p><p>Цели блока · ${es(blockGoals || "—")}</p>
       ${suggested.map((s,i)=>`<label class="f">Цель ${i+1}<textarea class="in" name="goal" rows="2">${es(s)}</textarea></label>`).join("")}
       ${topics.themeIds.length?`<label><input name="topics" type="checkbox" checked> Добавить темы блока</label>${TopicUI.summary(topics)}`:""}
       <div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button><button class="btn p">Применить и открыть</button></div></form>`);
