@@ -12,6 +12,8 @@ class GitBackup(BrowserCase):
         self.sha = None
         self.versions = []
         self.requests = []
+        self.lose_response = False
+        self.reject = None
         self.page.route("https://api.github.com/**", self.github)
 
     def github(self, route):
@@ -21,18 +23,24 @@ class GitBackup(BrowserCase):
         status = 200
         if request.method == 'PUT':
             payload = request.post_data_json
-            if payload.get("sha") != self.sha:
+            if self.reject:
+                status, result = self.reject, {}
+            elif payload.get("sha") != self.sha:
                 status, result = 409, {}
             else:
                 self.sha = f"version{len(self.versions)+1}"
                 self.versions.append(base64.b64decode(payload["content"]).decode())
+                if self.lose_response:
+                    self.lose_response = False
+                    route.abort()
+                    return
                 result = {"content": {"sha": self.sha}}
         elif path == '':
             result = {"private": self.private}
         elif path == '/contents':
             result = [{"type": "file", "name": "coachboard-backup.json", "sha": self.sha}] if self.sha else []
         elif path == '/git/blobs/'+str(self.sha):
-            result = {"content": base64.b64encode(self.versions[-1].encode()).decode()}
+            result = {"content": base64.encodebytes(self.versions[-1].encode()).decode()}
         else:
             status, result = 404, {}
         route.fulfill(status=status, json=result)
@@ -99,12 +107,14 @@ class GitBackup(BrowserCase):
         self.connect()
         p.click('[data-git=send]')
         p.wait_for_function("document.querySelector('#gitBackup [role=status]').textContent.includes('Копия сохранена')")
+        p.evaluate("S.club.name='Новая местная версия'")
         self.sha = 'someone-else'
         p.click('[data-git=send]')
         p.wait_for_function("document.querySelector('#gitBackup [role=status]').textContent.includes('изменилась')")
         self.assertEqual(len(self.versions), 1)
         self.private = False
         p.click('[data-git=send]')
+        p.click('[data-a=cfyes]')
         p.wait_for_function("document.querySelector('#gitBackup [role=status]').textContent.includes('приватный')")
         self.assertEqual(len(self.versions), 1)
 
@@ -147,3 +157,91 @@ class GitBackup(BrowserCase):
         p.click('[data-a=cfyes]')
         p.wait_for_function("document.querySelector('#gitBackup [role=status]').textContent.includes('Копия сохранена')")
         self.assertEqual(len(self.versions), 2)
+
+    def wait_status(self, message):
+        self.page.wait_for_function(
+            "s=>document.querySelector('#gitBackup [role=status]').textContent.includes(s)", arg=message)
+
+    def test_interrupted_upload_after_reload_with_new_edits(self):
+        p = self.page
+        self.connect()
+        self.lose_response = True
+        p.evaluate("S.club.name='Первая версия';save()")
+        p.click('[data-git=send]')
+        self.wait_status('Повторим')
+        self.assertEqual(len(self.versions), 1)
+        p.evaluate("S.club.name='Последняя версия';save()")
+        self.reload()
+        self.wait_status('Копия сохранена')
+        self.assertEqual([json.loads(v)['club']['name'] for v in self.versions],
+                         ['Первая версия', 'Последняя версия'])
+        self.assertIsNone(p.evaluate("localStorage.getItem('cb.github.pending')"))
+        self.assertEqual(sum(m == 'PUT' for m, _ in self.requests), 2)
+
+    def test_already_uploaded_and_old_connection(self):
+        p = self.page
+        self.connect()
+        self.lose_response = True
+        p.click('[data-git=send]')
+        self.wait_status('Не удалось')
+        p.click('[data-git=send]')
+        self.wait_status('Копия сохранена')
+        self.assertEqual(sum(m == 'PUT' for m, _ in self.requests), 1)
+        # Старая версия приложения оставила в телефоне устаревший SHA.
+        p.evaluate("""() => {
+            const k='cb.github.backup', c=JSON.parse(localStorage.getItem(k));
+            c.sha='outdated';delete c.attempt;localStorage.setItem(k,JSON.stringify(c));
+        }""")
+        p.click('[data-git=send]')
+        self.wait_status('Копия сохранена')
+        self.assertEqual(len(self.versions), 1)
+        self.assertEqual(p.evaluate("JSON.parse(localStorage.getItem('cb.github.backup')).sha"), self.sha)
+
+    def test_real_conflict_pauses_until_confirmed(self):
+        p = self.page
+        p.set_viewport_size(dict(width=390, height=844))
+        self.connect()
+        self.sha = 'remote'
+        self.versions.append(json.dumps(p.evaluate('fullBackup()')))
+        p.evaluate("S.club.name='Моя команда';save()")
+        p.click('[data-git=send]')
+        self.wait_status('приостановлена')
+        self.reload()
+        self.wait_status('приостановлена')
+        self.assertEqual(self.download_from_panel()['club']['name'], 'Моя команда')
+        self.assertTrue(p.evaluate("document.documentElement.scrollWidth<=innerWidth"))
+        p.click('[data-git=send]')
+        p.click('#modal [data-a=mclose]')
+        self.assertEqual(len(self.versions), 1)
+        p.click('[data-git=send]')
+        self.sha = 'changed-again'
+        p.click('[data-a=cfyes]')
+        self.wait_status('приостановлена')
+        self.assertEqual(len(self.versions), 1)
+        p.click('[data-git=send]')
+        p.click('[data-a=cfyes]')
+        self.wait_status('Копия сохранена')
+        self.assertEqual(len(self.versions), 2)
+        self.assertEqual(json.loads(self.versions[-1])['club']['name'], 'Моя команда')
+        self.assertIsNone(p.evaluate("localStorage.getItem('cb.github.pending')"))
+
+    def download_from_panel(self):
+        with self.page.expect_download() as exported:
+            self.page.click('#gitBackup [data-a=expall]')
+        return json.loads(exported.value.path().read_bytes())
+
+    def test_rejection_with_same_version(self):
+        p = self.page
+        self.connect()
+        p.evaluate("S.club.name='Клуб';save()")
+        for code in (422, 409):
+            self.reject = code
+            p.click('[data-git=send]')
+            self.wait_status(str(code))
+            self.assertTrue(p.evaluate("!!localStorage.getItem('cb.github.pending')"))
+            self.assertFalse(p.locator('#gitBackup [data-a=expall]').count())
+            self.assertEqual(len(self.versions), 0)
+        self.reject = None
+        p.click('[data-git=send]')
+        self.wait_status('Копия сохранена')
+        self.assertEqual(len(self.versions), 1)

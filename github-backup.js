@@ -11,10 +11,16 @@ var GitBackup=(()=>{
   function pending(){
     try{return localStorage.getItem(dirty)}catch{return null}
   }
+  function blocked(c){return !c?.enabled || !!c.conflict}
+  function statusConflict(c){
+    return (c.conflict.sha?"Копия на GitHub изменилась.":"Файл копии на GitHub не найден.")+
+      " Автоотправка приостановлена. Местные данные не изменены. Скачайте их перед выбором версии.";
+  }
   function status(c){
     if(busy)return "Связь с GitHub…";
     if(reason)return reason;
     if(!c)return "Не подключено";
+    if(c.conflict)return statusConflict(c);
     if(!c.enabled)return "На GitHub уже есть копия. Выберите восстановление или замену.";
     if(pending())return navigator.onLine?"Изменения ожидают отправки":"Нет сети. Отправим при подключении.";
     if(c.restored)return "Копия восстановлена. Автокопирование включено.";
@@ -24,6 +30,7 @@ var GitBackup=(()=>{
   function panel(){
     const c=config();
     const owner=location.hostname.endsWith(".github.io")?location.hostname.split(".")[0]:"";
+    const sendLabel=c?.conflict?"Отправить данные этого устройства":c?.enabled?"Сохранить сейчас":"Заменить копию на GitHub";
     return `<section class="card pc github-backup" id="gitBackup">
       <h4>Резервные копии · GitHub</h4>
       <p>Локальные данные остаются основными. Через 15 секунд после правки сохраняем полную копию. Предыдущие версии доступны в истории файла на GitHub.</p>
@@ -35,7 +42,8 @@ var GitBackup=(()=>{
       <label class="f">Токен GitHub<input class="in" id="gitToken" type="password" autocomplete="off"></label>
       <p>Токен сохранится в этом браузере без шифрования. Используйте личное устройство и только тестовые данные.</p>`}
       <p role="status">${es(status(c))}</p>
-      <div class="ca">${c?`<button class="btn p" data-git="send">${c.enabled?"Сохранить сейчас":"Заменить копию на GitHub"}</button>
+      <div class="ca">${c?`<button class="btn p" data-git="send">${sendLabel}</button>
+        ${c.conflict?'<button class="btn" data-a="expall">Скачать местную копию</button>':""}
         <button class="btn" data-git="restore">Восстановить с GitHub</button>
         <button class="btn gh" data-git="off">Отключить</button>`:
         '<button class="btn p" data-git="connect">Подключить GitHub</button>'}</div>
@@ -44,13 +52,19 @@ var GitBackup=(()=>{
   function refresh(rebuild=false){
     const box=$("#gitBackup");
     if(!box)return;
-    if(rebuild)box.outerHTML=panel();
-    else{
-      box.querySelector('[role=status]').textContent=status(config());
-      box.querySelectorAll("button").forEach(b=>b.disabled=busy);
-    }
+    const c=config();
+    if(rebuild || !!box.querySelector('[data-a="expall"]')!==!!c?.conflict)box.outerHTML=panel();
+    else box.querySelector('[role=status]').textContent=status(c);
+    $$("#gitBackup [data-git]").forEach(b=>b.disabled=busy);
   }
   class Problem extends Error{}
+  class Rejected extends Problem{
+    constructor(code){
+      super(code===409?"Конфликт записи на GitHub (409). Версия файла не изменилась.":
+        "GitHub отклонил запись (422). Проверьте правила записи в ветку и размер файла. Попробуйте позже.");
+      this.code=code;
+    }
+  }
   async function api(c,path="",body){
     if(!/^[a-z\d-]{1,39}$/i.test(c.owner) || !c.token)throw new Problem("Укажите логин и токен GitHub.");
     const response=await fetch("https://api.github.com/repos/"+c.owner+"/"+repo+path,{
@@ -60,7 +74,8 @@ var GitBackup=(()=>{
     });
     if(response.status===404 && path==="/contents" && !body)return [];
     if([401,403,404].includes(response.status))throw new Problem("Проверьте логин, приватный репозиторий, срок и права токена · "+response.status);
-    if([409,422].includes(response.status))throw new Problem("Копия изменилась или запись отклонена. Проверьте файл на GitHub и подключитесь заново.");
+    if(body && [409,422].includes(response.status))throw new Rejected(response.status);
+    if(!body && response.status===409)throw new Problem("GitHub не может прочитать ветку (409). Проверьте, что в репозитории есть README.");
     if(!response.ok)throw new Error();
     return response.json();
   }
@@ -89,7 +104,7 @@ var GitBackup=(()=>{
   }
   function schedule(delay=15000){
     clearTimeout(timer);
-    if(config()?.enabled && pending() && navigator.onLine)timer=setTimeout(()=>run("auto"),delay);
+    if(!blocked(config()) && pending() && navigator.onLine)timer=setTimeout(()=>run("auto"),delay);
     refresh();
   }
   function queue(){
@@ -98,6 +113,38 @@ var GitBackup=(()=>{
     catch{return toast("Не удалось поставить копию GitHub в очередь.","err")}
     reason="";
     schedule();
+  }
+  // При потере ответа PUT сохраняем только отпечаток попытки, без второй копии базы.
+  async function fingerprint(content){
+    if(!globalThis.crypto?.subtle)return null;
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(content));
+    return btoa(String.fromCharCode(...new Uint8Array(digest)));
+  }
+  function remember(c,changes){
+    const active=config();
+    if(!active || active.token!==c.token || active.owner!==c.owner || active.sha!==c.sha ||
+       active.enabled!==c.enabled || active.attempt!==c.attempt || active.conflict?.sha!==c.conflict?.sha)
+      throw new Problem("Подключение изменилось в другой вкладке. Проверьте статус копии.");
+    const next={...c,...changes};
+    localStorage.setItem(key,JSON.stringify(next));
+    return next;
+  }
+  async function compare(c,content,rejection){
+    const sha=await latest(c);
+    if(sha===c.sha){
+      if(rejection)throw rejection;
+      return {c};
+    }
+    if(sha){
+      const blob=await api(c,"/git/blobs/"+sha);
+      const remote=blob.content?.replace(/\s/g,"");
+      if(remote===content)return {c,sha};
+      // GitHub принял предыдущую отправку, а на устройстве уже есть новые правки.
+      if(!rejection && remote && c.attempt && await fingerprint(remote)===c.attempt)
+        return {c:remember(c,{sha,attempt:null})};
+    }
+    const paused=remember(c,{conflict:{sha},attempt:null});
+    throw new Problem(statusConflict(paused));
   }
   async function send(c,manual){
     const mark=pending();
@@ -108,19 +155,34 @@ var GitBackup=(()=>{
     }
     if(!state || !normState(cl(state)))throw new Problem("Нет корректной локальной записи. Отправка остановлена.");
     const body={message:"Резервная копия CoachBoard [skip ci]",content:encode(fullBackup(state))};
-    // GitHub примет замену только при совпадении версии, известной этому браузеру.
-    if(c.sha)body.sha=c.sha;
-    const saved=await api(c,"/contents/"+file,body);
-    if(config()?.token!==c.token || config()?.owner!==c.owner)return;
-    localStorage.setItem(key,JSON.stringify({...c,sha:saved.content.sha,enabled:true,restored:false,last:Date.now()}));
+    let sha;
+    if(c.attempt){
+      const previous=await compare(c,body.content);
+      c=previous.c;
+      sha=previous.sha;
+    }
+    if(!sha){
+      c=remember(c,{attempt:await fingerprint(body.content)});
+      if(c.sha)body.sha=c.sha;
+      try{
+        const saved=await api(c,"/contents/"+file,body);
+        sha=saved.content.sha;
+      }catch(e){
+        if(!(e instanceof Rejected))throw e;
+        const result=await compare(c,body.content,e);
+        sha=result.sha;
+      }
+    }
+    if(!sha)throw new Error();
+    remember(c,{sha,enabled:true,attempt:null,conflict:null,restored:false,last:Date.now()});
     if(pending()===mark)localStorage.removeItem(dirty);
     retry=30000;
     if(manual)toast("Копия сохранена на GitHub");
   }
-  async function run(action){
+  async function run(action,approved){
     if(busy)return;
-    const c=config();
-    if(action==="auto" && (!c?.enabled || !pending()))return;
+    let c=config();
+    if(action==="auto" && (blocked(c) || !pending()))return;
     if(action==="auto" && ($("#modal [data-a=cfyes]") || document.body.inert))return schedule();
     if(action!=="connect" && !c)return refresh(true);
     if(action==="off")return conf("Отключить GitHub?","Токен и очередь будут удалены из браузера. Все копии останутся на GitHub.","Отключить",()=>{
@@ -130,9 +192,9 @@ var GitBackup=(()=>{
       reason="";
       refresh(true);
     });
-    if(action==="send" && !c.enabled)return conf("Заменить копию на GitHub?",
-      "Текущие данные этого браузера станут последней версией. Дальнейшие правки будут отправляться автоматически.",
-      "Заменить",()=>run("replace"));
+    if(action==="send" && blocked(c))return conf("Заменить копию на GitHub?",
+      "Данные этого устройства станут последней копией на GitHub. Предыдущая версия останется в истории файла. Автоотправка возобновится.",
+      "Заменить",()=>run("replace",c));
     busy=true;
     reason="";
     refresh();
@@ -156,13 +218,20 @@ var GitBackup=(()=>{
           confirmRestore(data,"Восстановить с GitHub?",()=>{
             if(config()?.token!==c.token || config()?.owner!==c.owner)return;
             localStorage.removeItem(dirty);
-            localStorage.setItem(key,JSON.stringify({...c,sha,enabled:true,last:null,restored:true}));
+            localStorage.setItem(key,JSON.stringify({...c,sha,enabled:true,last:null,restored:true,conflict:null,attempt:null}));
           });
-        }else await send(c,action!=="auto");
+        }else{
+          if(action==="replace"){
+            // Подтверждение относится только к версии, показанной до открытия окна.
+            c=remember(approved,{sha:approved.conflict?approved.conflict.sha:approved.sha,
+              conflict:null,enabled:false,attempt:null});
+          }
+          await send(c,action!=="auto");
+        }
       }
     }catch(e){
       reason=e instanceof Problem?e.message:"Не удалось сохранить копию или связаться с GitHub.";
-      if(!(e instanceof Problem) && pending()){
+      if((!(e instanceof Problem) || e instanceof Rejected && e.code===409) && !blocked(config()) && pending()){
         reason+=" Повторим автоматически.";
         schedule(retry);
         retry=Math.min(retry*2,600000);
@@ -170,7 +239,7 @@ var GitBackup=(()=>{
       toast(reason,"err");
     }finally{
       busy=false;
-      refresh(rebuild);
+      refresh(rebuild || action==="replace");
       if(!reason && pending())schedule();
     }
   }
