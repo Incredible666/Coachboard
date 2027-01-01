@@ -18,7 +18,8 @@ const Players=(()=>{
   const empty=t=>`<p class="player-empty">${t}</p>`;
   const option=(value,label,current)=>`<option value="${es(value)}" ${value===current?"selected":""}>${es(label)}</option>`;
   function valid(p){
-    return Medical.valid(p.medical) && (p.stays===undefined || Array.isArray(p.stays) && p.stays.every(t=>isRecord(t) &&
+    return (p.avatar===undefined || typeof p.avatar==="string" && p.avatar.length<40000 &&
+      /^data:image\/jpeg;base64,[a-zA-Z0-9+/]+=*$/.test(p.avatar)) && Medical.valid(p.medical) && (p.stays===undefined || Array.isArray(p.stays) && p.stays.every(t=>isRecord(t) &&
       (t.teamId==="" || validId(t.teamId)) && (t.from==="" || Season.validDay(t.from)) &&
       (t.to==="" || Season.validDay(t.to)) && (!t.to || t.from<=t.to))) &&
       (!p.birthDate || Season.validDay(p.birthDate)) &&
@@ -109,7 +110,7 @@ const Players=(()=>{
       .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
     return `<section id="playerProfile">
       <div class="player-back"><a href="#club">${ic("lf","i s")}К составу</a>${source?`<a href="#doc/${source.id}">К занятию · ${sd(source.date)}</a>`:""}</div>
-      <div class="profile-top">${shirt(current[0]?.number)}<div><h2>${es(p.name || "Без имени")}</h2>
+      <div class="profile-top">${p.avatar?`<img class="player-avatar" alt="" src="${p.avatar}">`:shirt(current[0]?.number)}<div><h2>${es(p.name || "Без имени")}</h2>
       <p>${es([positions(p),...current.map((n,i)=>team(n)+(i?" · № "+n.number:""))].join(" · "))}</p></div>
       <button class="btn" data-player-action="edit">${ic("edit","i s")}Изменить профиль</button></div>
       ${MedicalUI.profile(p)}
@@ -124,7 +125,7 @@ const Players=(()=>{
         <div><dt>Потенциал</dt><dd>${s.potential?s.potential+" / 5":"—"}</dd></div></dl>
         <p class="player-note">${es(s.note || "Заметок пока нет.")}</p></section>
         <section><h3>Занятия и заявки</h3>${entries.map(e=>{
-          const num=numberAt(p,e.teamId,e.date),game=Calendar.isMatch(e);
+          const game=Calendar.isMatch(e),num=game?Matches.number(e,p):numberAt(p,e.teamId,e.date);
           return `<a class="player-event" href="#${game?"matches":"doc"}/${e.id}"><span>${sd(e.date)}</span><b>${es(e.eventTitle || (game?"Матч":"Тренировка"))}</b>${num?"№ "+num:""}${ic("chevron","i s")}</a>`;
         }).join("") || empty("Здесь появятся последние пять записей с игроком.")}</section>
       </div></section>`;
@@ -148,6 +149,14 @@ const Players=(()=>{
   }
   const controls=`<p role="alert"></p><div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button>
     <button type="submit" class="btn p">Сохранить</button></div>`;
+  async function thumbnail(file){
+    const image=await createImageBitmap(file);
+    const canvas=document.createElement("canvas"),side=Math.min(image.width,image.height);
+    canvas.width=canvas.height=96;
+    canvas.getContext("2d").drawImage(image,(image.width-side)/2,(image.height-side)/2,side,side,0,0,96,96);
+    image.close();
+    return canvas.toDataURL("image/jpeg",.8);
+  }
   function edit(p){
     const item=p || {},s=Depth.profile(item),roles=Object.entries(Depth.labels);
     const select=(k,label,options)=>`<label>${label}<select class="in" name="${k}">${options.map(x=>option(x,typeof x==="number"?(x?x+" / 5":"Без оценки"):x,s[k])).join("")}</select></label>`;
@@ -162,6 +171,9 @@ const Players=(()=>{
     }
     modal(`<form id="playerForm"><h3>${p?"Изменить профиль":"Новый игрок"}</h3>
       <label class="f">Фамилия и имя<input name="name" class="in" required value="${es(item.name)}"></label>
+      <label class="f">Фото для доски · только вымышленные данные<input class="in" type="file" name="portrait" accept="image/jpeg,image/png,image/webp"></label>
+      <p class="ms">Миниатюра попадёт в полные и настроенные облачные копии.</p>
+      ${item.avatar?'<label><input type="checkbox" name="removePhoto"> Удалить фото</label>':""}
       <div class="mg"><label>Дата рождения<input class="in" type="date" name="birth" min="1900-01-01" max="${td()}" value="${es(item.birthDate)}"></label>
       <label>Если известен только год<input class="in" type="number" name="year" min="1900" max="${td().slice(0,4)}" value="${es(item.year)}"></label>
       <label>Основная позиция<select class="in" name="position"><option value="">Полевой</option>
@@ -185,7 +197,7 @@ const Players=(()=>{
     $("#attAddStay").onclick=()=>$("#attStays").insertAdjacentHTML("beforeend",tenure());
     $("#attStays").onclick=e=>e.target.closest(".ib")?.closest(".att-stay").remove();
     form.onchange=update;update();
-    form.onsubmit=e=>{
+    form.onsubmit=async e=>{
       e.preventDefault();
       const name=f.namedItem("name").value.trim();
       if(!name){form.querySelector("[role=alert]").textContent="Укажите имя игрока.";return}
@@ -194,7 +206,14 @@ const Players=(()=>{
       if(stays.some(t=>t.to && t.from>t.to)){
         form.querySelector("[role=alert]").textContent="Последний день в команде раньше даты прихода.";return;
       }
-      commit(form,p,{...item,stays,id:item.id || uid(),name,birthDate:f.birth.value,year:f.birth.value.slice(0,4) || f.year.value,
+      let avatar=item.avatar;
+      if(f.removePhoto?.checked)avatar=undefined;
+      else if(f.portrait.files.length){
+        try{avatar=await thumbnail(f.portrait.files[0])}
+        catch{form.querySelector("[role=alert]").textContent="Не удалось прочитать фото.";return}
+        if(!form.isConnected)return;
+      }
+      commit(form,p,{...item,avatar,stays,id:item.id || uid(),name,birthDate:f.birth.value,year:f.birth.value.slice(0,4) || f.year.value,
         position:f.position.value,gk:f.position.value==="ВР",extraPositions:new FormData(form).getAll("extra"),
         scout:{...s,foot:f.foot.value,available:f.available.value,level:+f.level.value,potential:+f.potential.value,note:f.note.value}});
     };

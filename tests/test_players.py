@@ -29,6 +29,32 @@ class Players(BrowserCase):
         p.fill('#numberForm [name=from]', start)
         p.click('#numberForm [type=submit]')
 
+    def test_board_profile_date_team_and_photo(self):
+        p = self.page
+        p.click('[href="#player/one"]')
+        self.number('a', 14, '2026-08-01')
+        p.wait_for_selector('#numberForm', state='detached')
+        image = p.locator('.profile-top').screenshot()
+        p.click('[data-player-action=edit]')
+        p.set_input_files('[name=portrait]', {'name':'test.png','mimeType':'image/png','buffer':image})
+        p.click('#playerForm [type=submit]')
+        p.wait_for_selector('.player-avatar')
+        p.evaluate("location.hash='club/tactics'")
+        p.click('[data-tactic=settings]')
+        p.check('#tSettings [name=photos]')
+        p.click('#tSettings .btn.p')
+        for team, day, expected in [('north','2026-08-01','14'), ('south','2026-08-01','–'),
+                                    ('north','2026-07-31','–'), ('north','2026-08-01','14')]:
+            p.click('[data-tactic=context]')
+            p.select_option('#tContext [name=team]',team)
+            p.fill('#tContext [name=day]',day)
+            p.click('#tContext .btn.p')
+            self.assertEqual(p.text_content('.t-token.own b'), expected)
+        p.reload()
+        p.wait_for_selector('.t-token.own img')
+        self.assertEqual(p.text_content('.t-token.own b'), '14')
+        self.assertTrue(p.evaluate('!!normState(cl(S))'))
+
     def test_numbers_and_history(self):
         p = self.page
         p.click('[href="#player/one"]')

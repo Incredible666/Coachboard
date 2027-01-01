@@ -11,7 +11,8 @@ const Matches=(()=>{
     return d===undefined || (Calendar.isMatch(e) && isRecord(d) &&
       [...Object.keys(groups.prepare),...Object.keys(groups.review)].every(k=>d[k]===undefined || typeof d[k]==="string") &&
       ["ours","theirs"].every(k=>d[k]===undefined || d[k]==="" || (Number.isInteger(d[k]) && d[k]>=0 && d[k]<=999)) &&
-      (d.squad===undefined || validCollection(d.squad,p=>typeof p.name==="string" && ["start","bench"].includes(p.role))));
+      (d.squad===undefined || validCollection(d.squad,p=>typeof p.name==="string" && ["start","bench"].includes(p.role) &&
+        (p.shirt===undefined || Number.isInteger(p.shirt) && p.shirt>=1 && p.shirt<=99))));
   }
   const score=d=>Number.isInteger(d?.ours) && Number.isInteger(d?.theirs)?d.ours+" : "+d.theirs:"";
   function summary(e){
@@ -51,20 +52,38 @@ const Matches=(()=>{
       ${section("Предстоящие игры",upcoming)}${section("Ждут результата",outstanding)}
       ${section("Сыграно",done)}${section("Отменено",rows.filter(e=>e.eventStatus==="cancel").reverse())}</section>`;
   }
+  function number(e,p){
+    return e.matchData?.squad?.find(x=>x.id===p.id)?.shirt ?? Players.numberAt(p,e.teamId,e.date);
+  }
+  function duplicates(e){
+    const used=new Set(),repeat=new Set();
+    for(const entry of e.matchData?.squad || []){
+      const n=number(e,S.players.find(p=>p.id===entry.id) || entry);
+      if(n && used.has(n))repeat.add(n);
+      used.add(n);
+    }
+    return [...repeat];
+  }
   function roster(d,e){
     const squad=d.squad || [];
     const live=new Map(S.players.map(p=>[p.id,p]));
     const all=[...S.players,...squad.filter(p=>!live.has(p.id))];
+    const repeated=duplicates(e);
     return `${squad.length?Medical.warnings(e):""}<h3>Старт · ${squad.filter(p=>p.role==="start").length} &nbsp; Запас · ${squad.filter(p=>p.role==="bench").length}</h3>
+      ${squad.length?`<div class="t-bar"><span class="sub">№ на матч · оставьте пустым для номера из профиля</span>
+      <button class="btn sm p" data-game="board">На доску</button></div>`:""}
+      <p id="shirtWarning" role="alert">${repeated.length?"Повторяются номера в заявке · "+repeated.join(", "):""}</p>
       <div class="game-roster">${all.map(p=>{
         const entry=squad.find(x=>x.id===p.id);
         const info=!live.has(p.id)?"Вне текущего состава":p.scout?.available;
-        const number=Players.numberAt(p,e.teamId,e.date);
-        return `<label class="${entry?"picked":""}"><span>${number?"№ "+number+" · ":""}${es(p.name)}${p.gk?" · ВР":""}
+        const base=Players.numberAt(p,e.teamId,e.date),number=entry?.shirt ?? base;
+        return `<div class="game-member"><label class="${entry?"picked":""}"><span><b data-game-number="${p.id}">${number?"№ "+number+" · ":""}</b>${es(p.name)}${p.gk?" · ВР":""}
           ${info && info!=="Доступен"?`<small class="shared">${live.has(p.id)?"Тренер · ":""}${es(info)}</small>`:""}
           ${live.has(p.id) && e.eventStatus!=="cancel"?Medical.coach(p,e.date,true):""}</span>
           <select class="in" data-roster="${p.id}"><option value="">Вне заявки</option>
-          ${Object.entries(roles).map(([v,n])=>`<option value="${v}" ${entry?.role===v?"selected":""}>${n}</option>`).join("")}</select></label>`;
+          ${Object.entries(roles).map(([v,n])=>`<option value="${v}" ${entry?.role===v?"selected":""}>${n}</option>`).join("")}</select></label>
+          ${entry?`<label class="game-shirt">№ на матч<input type="number" class="in" min="1" max="99" data-shirt="${p.id}"
+            aria-label="Номер на матч · ${es(p.name)}" placeholder="${base || '—'}" value="${entry.shirt ?? ''}"></label>`:""}</div>`;
       }).join("") || '<a href="#club">Добавьте игроков в состав</a>'}</div>`;
   }
   function view(id){
@@ -100,6 +119,7 @@ const Matches=(()=>{
     if(action==="new")return Calendar.edit(null,td(),filter);
     const e=current();
     if(!e)return;
+    if(action==="board")return Tactics.fromMatch(e);
     if(action==="edit")return Calendar.edit(e);
     if(action==="finish"){
       e.eventStatus="done";e.upd=Date.now();save();
@@ -108,6 +128,18 @@ const Matches=(()=>{
   });
   document.addEventListener("input",ev=>{
     const t=ev.target,{result,gameText}=t.dataset;
+    if(t.dataset.shirt){
+      const e=current(),entry=e.matchData.squad.find(x=>x.id===t.dataset.shirt);
+      if(!t.validity.valid)return;
+      if(t.value)entry.shirt=t.valueAsNumber;
+      else delete entry.shirt;
+      const n=entry.shirt ?? Players.numberAt(S.players.find(p=>p.id===entry.id) || entry,e.teamId,e.date);
+      $(`[data-game-number="${entry.id}"]`).textContent=n?"№ "+n+" · ":"";
+      const repeated=duplicates(e);
+      $("#shirtWarning").textContent=repeated.length?"Повторяются номера в заявке · "+repeated.join(", "):"";
+      e.upd=Date.now();autos();
+      return;
+    }
     if(!result && !gameText)return;
     const e=current(),d=e.matchData ||= {};
     if(result){
@@ -125,6 +157,10 @@ const Matches=(()=>{
       return;
     }
     if(t.id==="gameAge"){filter=t.value;render(1);return}
+    if(t.dataset.shirt && !t.validity.valid){
+      t.value=current().matchData.squad.find(x=>x.id===t.dataset.shirt).shirt ?? "";
+      return toast("Укажите целый номер от 1 до 99","err");
+    }
     const id=t.dataset.roster;
     if(!id)return;
     const e=current(),d=e.matchData ||= {},squad=d.squad ||= [];
@@ -134,5 +170,5 @@ const Matches=(()=>{
     else squad.push({id,role:t.value,name:S.players.find(p=>p.id===id).name});
     e.upd=Date.now();save();render(1);
   });
-  return {valid,view};
+  return {valid,view,number,duplicates};
 })();

@@ -57,6 +57,77 @@ class TacticalBoard(BrowserCase):
         self.assertEqual(self.data()['draft']['spots'][3]['player']['id'], member)
         self.assertEqual(p.inner_text("#tCount"), "11 / 11")
 
+    def test_match_numbers_and_bench(self):
+        p = self.page
+        p.set_default_timeout(9000)
+        p.evaluate("""() => {
+          S.club.planTeams=[{id:"north",name:"Север"}];
+          S.players=[{id:"one",name:"Первый",gk:false},{id:"two",name:"Второй",gk:false}];
+          S.players[0].numbers=[{id:"old",teamId:"north",team:"Север",planId:"a",seasonId:"s",
+            season:"Весна",from:"2026-03-01",to:"2026-04-30",number:17}];
+          S.club.schedule=[{type:"match",id:"game",teamId:"north",date:"2026-04-30",age:"U14",time:"10:00",
+            subject:"Кубок",place:"Поле",eventTitle:"Олимп",eventNotes:"",eventStatus:"plan"}];
+          location.hash="matches/game";
+        }""")
+        p.click('[data-game=squad]')
+        p.select_option('[data-roster=one]', 'start')
+        p.select_option('[data-roster=two]', 'bench')
+        p.fill('[data-shirt=two]', '17')
+        p.click('[data-game=board]')
+        self.assertIn('17', p.inner_text('#shirtWarning'))
+        p.fill('[data-shirt=two]', '25')
+        p.click('[data-game=board]')
+        self.assertEqual(p.text_content('[data-piece=p1]'), '17Первый')
+        p.click('[data-piece=p1]')
+        self.act('swap')
+        p.click('[data-member=two]')
+        self.assertEqual(p.text_content('[data-piece=p1]'), '25Второй')
+        self.assertEqual(p.get_attribute('[data-member=one]', 'aria-pressed'), 'false')
+        self.store('Финал')
+        p.reload()
+        p.wait_for_selector('#tField')
+        self.assertEqual(p.text_content('[data-piece=p1]'), '25Второй')
+        state = self.state()
+        squad = state['club']['schedule'][0]['matchData']['squad']
+        self.assertEqual([x['role'] for x in squad], ['start','bench'])
+        self.assertNotIn('numbers', state['players'][1])
+        self.assertTrue(p.evaluate('!!normState(cl(S))'))
+        self.assertFalse(p.evaluate("()=>{const s=cl(S);s.club.schedule[0].matchData.squad[1].shirt=100;return !!normState(s)}"))
+
+    def test_formats_frames_and_drawings(self):
+        self.board()
+        p = self.page
+        p.set_default_timeout(9000)
+        for n in [9,8,7,6,5,11]:
+            self.act('settings')
+            p.select_option('#tSettings [name=format]',str(n))
+            p.select_option('#tSettings [name=opponent]',index=2)
+            p.click('#tSettings .btn.p')
+            self.assertEqual(p.locator('.t-token.rival').count(),n)
+            self.assertEqual(len(self.data()['draft']['spots']),n)
+            self.assertTrue(p.evaluate('!!normState(cl(S))'))
+        self.act('arrows')
+        self.act('pass')
+        for x in [80,190]:
+            p.click('#tField',position={'x':x,'y':70},force=True)
+        self.assertEqual(p.locator('.t-lines g').count(),1)
+        self.act('frames')
+        self.act('record')
+        self.act('mirror')
+        self.act('frames')
+        self.act('record')
+        self.act('frames')
+        self.act('watch')
+        p.wait_for_function("document.querySelector('#tStep').textContent.includes('2 / 2')")
+        p.click('#modal [data-a=mclose]')
+        self.store('Розыгрыш')
+        p.reload()
+        p.wait_for_selector('#tField')
+        self.assertEqual(len(self.data()['draft']['frames']),2)
+        self.assertTrue(p.evaluate('!!normState(cl(S))'))
+        for change in ['d.frames[0].ball.x=-1','d.home="red"','d.arrows[0].type="unknown"']:
+            self.assertFalse(p.evaluate("()=>{const s=cl(S),d=s.club.tactics.draft;"+change+";return !!normState(s)}"))
+
     def test_drag_and_keyboard_persist(self):
         self.board()
         p = self.page
