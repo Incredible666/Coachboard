@@ -55,13 +55,14 @@ const Matches=(()=>{
     const squad=d.squad || [];
     const live=new Map(S.players.map(p=>[p.id,p]));
     const all=[...S.players,...squad.filter(p=>!live.has(p.id))];
-    return `<h3>Старт · ${squad.filter(p=>p.role==="start").length} &nbsp; Запас · ${squad.filter(p=>p.role==="bench").length}</h3>
+    return `${squad.length?Medical.warnings(e):""}<h3>Старт · ${squad.filter(p=>p.role==="start").length} &nbsp; Запас · ${squad.filter(p=>p.role==="bench").length}</h3>
       <div class="game-roster">${all.map(p=>{
         const entry=squad.find(x=>x.id===p.id);
         const info=!live.has(p.id)?"Вне текущего состава":p.scout?.available;
         const number=Players.numberAt(p,e.teamId,e.date);
         return `<label class="${entry?"picked":""}"><span>${number?"№ "+number+" · ":""}${es(p.name)}${p.gk?" · ВР":""}
-          ${info && info!=="Доступен"?`<small class="shared">${es(info)}</small>`:""}</span>
+          ${info && info!=="Доступен"?`<small class="shared">${live.has(p.id)?"Тренер · ":""}${es(info)}</small>`:""}
+          ${live.has(p.id) && e.eventStatus!=="cancel"?Medical.coach(p,e.date,true):""}</span>
           <select class="in" data-roster="${p.id}"><option value="">Вне заявки</option>
           ${Object.entries(roles).map(([v,n])=>`<option value="${v}" ${entry?.role===v?"selected":""}>${n}</option>`).join("")}</select></label>`;
       }).join("") || '<a href="#club">Добавьте игроков в состав</a>'}</div>`;

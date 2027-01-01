@@ -76,7 +76,7 @@ class Home(BrowserCase):
         p.click('#menuToggle')
         if not p.evaluate("document.querySelector('#future').open"):
             p.click('#future summary')
-        for key in ['fitness', 'medical', 'video', 'analytics', 'academy']:
+        for key in ['fitness', 'video', 'analytics', 'academy']:
             link = f'#future a[href="#planned/{key}"]'
             name = p.get_attribute(link, 'aria-label')
             self.click_menu(link)
@@ -87,7 +87,7 @@ class Home(BrowserCase):
         for width in [360, 820, 1250]:
             p.set_viewport_size(dict(width=width, height=800))
             for route in ['home', 'docs', 'micro', 'meso', 'annual', 'archive', 'calendar',
-                          'club', 'matches', 'lib', 'set']:
+                          'club', 'medical', 'matches', 'lib', 'set']:
                 self.click_menu(f'#nav a[data-n={route}]')
                 p.wait_for_selector(f'body[data-page="{route}"]')
                 self.assertLessEqual(p.evaluate('document.documentElement.scrollWidth'), width, (width, route))

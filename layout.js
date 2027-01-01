@@ -26,7 +26,7 @@ const Layout=(()=>{
     history:'<path d="M3 11a9 9 0 1 1 1 6M3 5v6h6m3-4v6l3 2"/>'
   });
   const groups=[
-    ["",["home","house","Главная"],["calendar","calendar","Календарь"],["matches","trophy","Матчи"],["club","users","Состав"]],
+    ["",["home","house","Главная"],["calendar","calendar","Календарь"],["matches","trophy","Матчи"],["club","users","Состав"],["medical","medical","Медицина"]],
     ["Планирование",["docs","practice","Тренировки"],["micro","week","Микроциклы"],["meso","layers","Мезоциклы"],["annual","annual","Годовой план"]],
     ["Материалы",["lib","book","Упражнения"],["archive","archive","Архив"]]
   ];

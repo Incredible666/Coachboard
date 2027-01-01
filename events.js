@@ -193,6 +193,7 @@ else st(d,k[1],t.value);
 if(k[1]==="stage")Priorities.refresh(d);
 if(k[1]==="duration" || k[1]==="time")Attendance.refreshMinutes(d);
 if(k[1]==="date" || k[1]==="age"){
+  $("#medSession").innerHTML=Medical.warnings(d);
   const old=$("#app .meso-hint"),link=$("#app .plan-link");
   old?.remove();link?.remove();
   $("#app .dt").insertAdjacentHTML("afterend",Sessions.banner(d));

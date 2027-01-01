@@ -155,6 +155,7 @@ const Cycles=(()=>{
     modal(`<form id="toSession"><h3>${current?"Передать задачи":"Новое занятие"} · ТЗ ${n+1}</h3>
       <p class="ms">${es(m.age)} · ${sd(ctx.day.date)} · ${es(m.name)}</p>
       ${Meso.hint(ctx.day.date,m.age,m.teamId,m,!current)}
+      ${Medical.warnings(d)}
       ${!current?`<div class="mg">${fields.map(([key,title])=>`<label>${title}${key==="subject"?
         `<select class="in" name="subject">${Calendar.subjects.training.map(v=>`<option ${v===d.subject?"selected":""}>${es(v)}</option>`).join("")}</select>`:
         `<input name="${key}" class="in" value="${es(d[key])}">`}</label>`).join("")}</div>`:""}

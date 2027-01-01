@@ -87,7 +87,7 @@ const Depth=(()=>{
       <td><b class="depth-status ${slots[i].tone}">${slots[i].label}</b></td></tr>`).join("")}</tbody></table></div>`;
     if(!slot.ids.length)return `<div class="depth-empty">${ic("users","i x")}<h3>Кандидаты не выбраны</h3>
       <p>Добавьте игроков из состава и расставьте их по приоритету.</p>${button("add","Выбрать игроков")}</div>`;
-    return `<div class="depth-table"><table><thead><tr><th>Порядок</th><th>Игрок · год</th><th>Нога</th><th>Уровень</th><th>Потенциал</th><th>Доступность</th><th></th></tr></thead><tbody>
+    return `<div class="depth-table"><table><thead><tr><th>Порядок</th><th>Игрок · год</th><th>Нога</th><th>Уровень</th><th>Потенциал</th><th>По оценке тренера</th><th></th></tr></thead><tbody>
       ${slot.ids.map((id,i)=>{
         const p=players.get(id),s=profile(p);
         const shared=slot.shared.includes(id)?slots.flatMap((row,k)=>k!==position && row.ids.includes(id)?[spots[k].title]:[]):[];
@@ -134,7 +134,7 @@ const Depth=(()=>{
     const stars=k=>[0,1,2,3,4,5].map(n=>`<option value="${n}" ${s[k]===n?"selected":""}>${n?"★".repeat(n):"Без оценки"}</option>`).join("");
     modal(`<form id="scoutForm"><h3>${es(p.name)}</h3><p class="ms">Данные игрока для всех позиций и сезонов</p>
       <div class="mg"><label>Ведущая нога<select class="in" name="foot">${options(feet,s.foot)}</select></label>
-      <label>Доступность<select class="in" name="available">${options(readiness,s.available)}</select></label>
+      <label>По оценке тренера<select class="in" name="available">${options(readiness,s.available)}</select></label>
       <label>Уровень<select class="in" name="level">${stars("level")}</select></label>
       <label>Потенциал<select class="in" name="potential">${stars("potential")}</select></label></div>
       <label>Наблюдения тренера<textarea class="in" name="note" maxlength="400">${es(s.note)}</textarea></label>

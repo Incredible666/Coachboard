@@ -22,7 +22,7 @@ class RoadmapRelease(BrowserCase):
             for value in (title, release["completed"], release["next"], release["upcoming"]):
                 self.assertIn(value, banner.text_content())
             self.assertTrue(banner.evaluate("el => el.scrollWidth <= el.clientWidth"))
-        for section in ("docs", "micro", "meso", "annual", "club", "club/tactics", "lib", "set"):
+        for section in ("docs", "micro", "meso", "annual", "club", "medical", "club/tactics", "lib", "set"):
             p.evaluate("section => location.hash = section", section)
             p.wait_for_function("() => document.querySelector('#nav .on').dataset.n === location.hash.slice(1).split('/')[0]")
             self.assertEqual(p.locator("#footIco").text_content().strip(), title)

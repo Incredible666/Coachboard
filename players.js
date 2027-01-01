@@ -18,7 +18,7 @@ const Players=(()=>{
   const empty=t=>`<p class="player-empty">${t}</p>`;
   const option=(value,label,current)=>`<option value="${es(value)}" ${value===current?"selected":""}>${es(label)}</option>`;
   function valid(p){
-    return (p.stays===undefined || Array.isArray(p.stays) && p.stays.every(t=>isRecord(t) &&
+    return Medical.valid(p.medical) && (p.stays===undefined || Array.isArray(p.stays) && p.stays.every(t=>isRecord(t) &&
       (t.teamId==="" || validId(t.teamId)) && (t.from==="" || Season.validDay(t.from)) &&
       (t.to==="" || Season.validDay(t.to)) && (!t.to || t.from<=t.to))) &&
       (!p.birthDate || Season.validDay(p.birthDate)) &&
@@ -50,10 +50,6 @@ const Players=(()=>{
     const now=td(),years=+now.slice(0,4)-Number(p.birthDate.slice(0,4))-Number(now.slice(5)<p.birthDate.slice(5));
     return years+" "+pl(years,"год","года","лет");
   }
-  function badge(p){
-    const value=p.scout?.available;
-    return `<span class="player-status" data-ready="${es(value)}">${es(value || "Не указана")}</span>`;
-  }
   function rows(ctx=Attendance.scope(planFilter)){
     const today=td(),q=Themes.fold(query).trim();
     const lines=S.players.slice().sort((a,b)=>Number(!!a.gk)-Number(!!b.gk)).map(p=>{
@@ -70,11 +66,11 @@ const Players=(()=>{
         <a href="#player/${p.id}">${shirt(numbers[0]?.number)}<span><b>${es(p.name || "Без имени")}</b>
           <small>${numbers.map((n,i)=>es(team(n))+(i?" · № "+n.number:"")+(planFilter?" · "+range(n):"")).join("<br>") || "Без номера"}</small></span></a>
         <span class="player-role">${es(positions(p))}</span><span class="player-age">${es(age(p))}</span>
-        <span class="player-foot">${es(Depth.profile(p).foot)}</span>${badge(p)}${Attendance.chip(p,ctx)}
+        <span class="player-foot">${es(Depth.profile(p).foot)}</span>${MedicalUI.chip(p)}${Attendance.chip(p,ctx)}
         <button class="ib dg" data-a="pdel" data-id="${p.id}" aria-label="Удалить · ${es(p.name)}">${ic("trash","i s")}</button>
       </div>`;
     }).filter(Boolean);
-    return lines.length?`<div class="player-line player-columns"><span></span><span>Игрок · ${lines.length}</span><span>Позиции</span><span>Возраст</span><span class="player-foot">Нога</span><span>Доступность</span><span>Посещаемость</span></div>`+lines.join(""):empty(S.players.length?"По этим условиям игроков нет.":"Добавьте первого игрока.");
+    return lines.length?`<div class="player-line player-columns"><span></span><span>Игрок · ${lines.length}</span><span>Позиции</span><span>Возраст</span><span class="player-foot">Нога</span><span>Допуск сегодня</span><span>Посещаемость</span></div>`+lines.join(""):empty(S.players.length?"По этим условиям игроков нет.":"Добавьте первого игрока.");
   }
   function list(){
     const count=Object.keys(U.sel).length,choices=plans();
@@ -97,7 +93,7 @@ const Players=(()=>{
     const current=numbers.filter(n=>active(n,today));
     const details=[["Дата рождения",p.birthDate?fmt(p.birthDate):p.year?p.year+" г.":"—"],["Возраст",age(p)],
       ["Основная позиция",Depth.labels[position(p)] || "Полевой"],["Другие позиции",p.extraPositions?.join(", ") || "—"],
-      ["Ведущая нога",s.foot],["Доступность",s.available && p.scout?s.available:"Не указана"]];
+      ["Ведущая нога",s.foot],["По оценке тренера",s.available && p.scout?s.available:"Не указана"]];
     for(const t of p.stays || [])details.push([Season.teamName(t.teamId) || "Клуб",
       [t.from && "с "+fmt(t.from),t.to && "по "+fmt(t.to)].filter(Boolean).join(" ") || "Все даты"]);
     const history=numbers.map(n=>{
@@ -116,6 +112,7 @@ const Players=(()=>{
       <div class="profile-top">${shirt(current[0]?.number)}<div><h2>${es(p.name || "Без имени")}</h2>
       <p>${es([positions(p),...current.map((n,i)=>team(n)+(i?" · № "+n.number:""))].join(" · "))}</p></div>
       <button class="btn" data-player-action="edit">${ic("edit","i s")}Изменить профиль</button></div>
+      ${MedicalUI.profile(p)}
       ${Attendance.profile(p,planFilter)}
       <div class="profile-grid">
         <section><h3>Об игроке</h3><dl>${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${es(value)}</dd></div>`).join("")}</dl></section>
@@ -171,7 +168,7 @@ const Players=(()=>{
       ${roles.map(([k,label])=>option(k,k+" · "+label,position(item))).join("")}</select></label>
       ${select("foot","Ведущая нога",Depth.feet)}
       </div><fieldset><legend>Другие позиции</legend>${roles.map(([k,label])=>`<label title="${label}"><input type="checkbox" name="extra" value="${k}" ${item.extraPositions?.includes(k)?"checked":""}>${k}</label>`).join("")}</fieldset>
-      <div class="mg">${select("available","Доступность",Depth.readiness)}${select("level","Уровень",scale)}${select("potential","Потенциал",scale)}</div>
+      <div class="mg">${select("available","По оценке тренера",Depth.readiness)}${select("level","Уровень",scale)}${select("potential","Потенциал",scale)}</div>
       <div id="attStays"><div class="number-head">Периоды в команде<button type="button" class="btn sm" id="attAddStay">${ic("plus","i s")}Период</button></div>
         <p class="ms">Если указать периоды, посещаемость будет учитываться только в их пределах. Для действующего игрока оставьте последний день пустым.</p>
         ${(item.stays || []).map(tenure).join("")}</div>

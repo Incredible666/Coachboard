@@ -135,12 +135,15 @@ const Home=(()=>{
     const rows=[];
     if(past)rows.push(["doc/"+past.id,"Заполнить анализ занятия",past.date]);
     if(game)rows.push(["matches/"+game.id,"Внести результат матча",game.date]);
+    const alerts=S.players.filter(p=>Attendance.eligible(p,{date:today,teamId:team()}))
+      .map(p=>Medical.assess(p,today).alerts[0]).filter(Boolean).sort((a,b)=>a.date.localeCompare(b.date));
+    if(alerts.length)rows.push(["medical","Проверить допуски · "+alerts.length,alerts[0].date]);
     return rows;
   }
   function attention(rows){
     return heading(names.attention,rows.length?`<span class="game-days">${rows.length}</span>`:ic("check"))+
-      (rows.length?rows.map(([link,label,date])=>`<a href="#${link}" class="home-row"><div><b>${label}</b><small>${dateText(date)}</small></div>${ic("chevron","i s")}</a>`).join(""):
-        '<p class="dash-empty">Нет открытых вопросов по анализу занятий и итогам матчей.</p>');
+      (rows.length?rows.map(([link,label,date])=>`<a href="#${link}" ${link==="medical"?`data-med="due" data-team="${es(team())}"`:""} class="home-row"><div><b>${label}</b><small>${dateText(date)}</small></div>${ic("chevron","i s")}</a>`).join(""):
+        '<p class="dash-empty">Нет открытых вопросов по занятиям, матчам и допускам.</p>');
   }
   function view(){
     const today=td(),opts=choices();

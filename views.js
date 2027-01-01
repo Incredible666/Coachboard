@@ -176,6 +176,8 @@ var oldGrid=keep && v.querySelector(".season-scroll"),gridX=oldGrid?.scrollLeft,
 Layout.select(r);
 if(r.p==="home")v.innerHTML=Home.view();
 else if(r.p==="archive")v.innerHTML=Archive.view();
+else if(r.p==="medical")v.innerHTML=MedicalUI.view(r.id);
+else if(r.p==="planned" && r.id==="medical"){location.replace("#medical");return}
 else if(r.p==="planned")v.innerHTML=Planned.view(r.id);
 else if(r.p=="docs")v.innerHTML=vDocs();
 else if(r.p=="calendar")v.innerHTML=Calendar.view();
@@ -195,7 +197,7 @@ const oldSheet=keep && v.querySelector(".pw");
 const view=oldSheet && {left:oldSheet.scrollLeft,scale:Number(oldSheet.querySelector(".fp").style.zoom)};
 v.innerHTML='<div class="dt"><a class="btn sm gh" href="#docs">'+ic("lf","i s")+'К занятиям</a><b class="d" style="font-size:15px">'+es(d.age)+" · "+sd(d.date)+'</b><span class="tg" style="color:var(--sk)">'+es(d.md)+'</span><span class="tg" style="color:var(--am)">'+es(d.load)+'</span><span class="tg">'+es(d.period)+'</span><span style="flex:1"></span><button id="sheetZoom" hidden class="btn sm" title="Сбросить масштаб конспекта"></button><span class="sd" id="sv"><i></i>Сохранено</span>'+
 '<button class="btn sm" data-att-doc="'+d.id+'">'+ic("users","i s")+'Посещаемость</button><button class="btn sm" data-a="cadd">'+ic("plus","i s")+'Карточка</button><button class="btn sm p" data-a="pdf" data-id="'+d.id+'">'+ic("print","i s")+'PDF · A4</button><button class="btn sm" data-a="dexp" data-id="'+d.id+'">'+ic("dl","i s")+'JSON</button><button class="btn sm dg" data-a="ddel" data-id="'+d.id+'">'+ic("trash","i s")+"</button></div>"+
-Sessions.banner(d)+TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>";
+Sessions.banner(d)+'<div id="medSession">'+Medical.warnings(d)+'</div>'+TopicUI.panel('docs',d)+'<div class="pw rv">'+form(d)+"</div>";
 bindSheetZoom(v.querySelector(".pw"),view)}
 else{location.hash="#home";return}
 if(oldGrid && v.querySelector(".season-scroll"))v.querySelector(".season-scroll").scrollTo(gridX,gridY);
@@ -233,6 +235,7 @@ Planning.teamField()+'<label class="f">Вид занятия<select class="in" i
 const form=$("#newSession");
 if(rt().p==="home")Home.prefill(form);
 const applyPlan=Sessions.bind(form),source=S;
+Medical.bind(form);
 form.onsubmit=async ev=>{
   ev.preventDefault();
   if(form.inert || source!==S)return;
@@ -268,6 +271,6 @@ modal("<h3>"+es(e.name||"Упражнение")+'</h3><p class="ms">Карточ
 function rowAdd(){var d=doc();if(!d)return;var hv={};d.roster.forEach(function(r){hv[r.pid]=1});
 var av=S.players.filter(function(p){return!hv[p.id]});
 modal('<h3>Добавить в состав занятия</h3><p class="ms">Из списка клуба или новый игрок разово</p><div class="pl">'+
-(av.map(function(p){return '<button class="pi" data-a="rowuse" data-id="'+p.id+'"><span style="flex:1"><b>'+es(p.name)+"</b><small>"+(p.gk?"Вратарь":"Полевой")+"</small></span>"+ic("plus","i s")+"</button>"}).join("")||'<div class="empty" style="padding:18px">Все игроки клуба уже в составе</div>')+
+(av.map(function(p){return '<button class="pi" data-a="rowuse" data-id="'+p.id+'"><span style="flex:1"><b>'+es(p.name)+"</b><small>"+(p.gk?"Вратарь":"Полевой")+"</small>"+Medical.coach(p,d.date)+"</span>"+ic("plus","i s")+"</button>"}).join("")||'<div class="empty" style="padding:18px">Все игроки клуба уже в составе</div>')+
 '</div><div class="f" style="margin-top:12px"><label>Новый игрок</label><input class="in" id="rn" placeholder="Фамилия Имя"></div>'+
 '<div class="ma"><button class="btn" data-a="mclose">Отмена</button><button class="btn p" data-a="rownew">Добавить</button></div>')}

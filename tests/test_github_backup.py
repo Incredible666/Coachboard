@@ -94,6 +94,31 @@ class GitBackup(BrowserCase):
         self.assertEqual(len(self.versions), 2)
         self.assertIsNone(p.evaluate("localStorage.getItem('cb.github.pending')"))
 
+    def test_medical_edit_queues_and_restores(self):
+        p = self.page
+        p.set_default_timeout(12000)
+        self.connect()
+        p.evaluate("""() => {
+            S.players=[{id:'one',name:'Игрок А',gk:false}];
+            location.hash='medical/one';
+        }""")
+        p.click('[data-med=document]')
+        p.select_option('#medForm [name=kind]', 'exam')
+        p.fill('#medForm [name=to]',p.evaluate('microDate(td(),14)'))
+        p.click('#medForm [type=submit]')
+        p.wait_for_selector('#medForm',state='detached')
+        p.wait_for_function("localStorage.getItem('cb.github.pending')")
+        p.evaluate("location.hash='set'")
+        p.click('[data-git=send]')
+        p.wait_for_function("!localStorage.getItem('cb.github.pending')")
+        saved=json.loads(self.versions[-1])['players'][0]['medical']
+        self.assertEqual(saved['documents'][0]['kind'],'exam')
+        p.evaluate('delete S.players[0].medical')
+        p.click('[data-git=restore]')
+        self.confirm()
+        self.reload()
+        self.assertEqual(self.state()['players'][0]['medical'],saved)
+
     def test_private_and_concurrent_changes(self):
         p = self.page
         self.private = False

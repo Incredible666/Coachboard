@@ -311,5 +311,5 @@ const Attendance=(()=>{
     const d=S.docs.find(x=>x.id===button.dataset.attDoc);
     if(d)editor(d,button.dataset.pid);
   });
-  return {valid,mark,reset,duration,scope,filters,selectSeason,chip,profile,breakdown,last,sheet,refreshMinutes,bounds};
+  return {valid,eligible,mark,reset,duration,scope,filters,selectSeason,chip,profile,breakdown,last,sheet,refreshMinutes,bounds};
 })();

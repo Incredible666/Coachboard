@@ -26,7 +26,7 @@ const Calendar=(()=>{
   }
   function records(){
     return [...S.docs.filter(d=>dateOK(d.date)).map(d=>({
-      id:d.id,teamId:d.teamId,session:d.taskSource?.microId && d.taskSource.date===d.date?"ТЗ "+(d.taskSource.slot===1?2:1):"",type:"training",age:d.age,date:d.date,place:d.place,time:d.time,subject:d.subject || "Поле",
+      id:d.id,teamId:d.teamId,roster:d.roster,session:d.taskSource?.microId && d.taskSource.date===d.date?"ТЗ "+(d.taskSource.slot===1?2:1):"",type:"training",age:d.age,date:d.date,place:d.place,time:d.time,subject:d.subject || "Поле",
       eventTitle:d.eventTitle || "",eventNotes:d.eventNotes || "",eventStatus:d.eventStatus || "unknown"
     })),...S.club.schedule || []].sort((a,b)=>a.date.localeCompare(b.date) ||
       String(a.time || "").localeCompare(String(b.time || ""),"ru",{numeric:true}));
@@ -90,10 +90,11 @@ const Calendar=(()=>{
     return {start,end};
   }
   function eventButton(e,wide=false){
-    const status=e.eventStatus,desc=[e.time,e.age,Season.teamName(e.teamId),e.session,types[e.type],name(e),e.place,statuses[status]].filter(Boolean).join(" · ");
+    const count=Medical.flagged(e,true).length;
+    const status=e.eventStatus,desc=[count && "Проверить допуск · "+count,e.time,e.age,Season.teamName(e.teamId),e.session,types[e.type],name(e),e.place,statuses[status]].filter(Boolean).join(" · ");
     return `<button type="button" class="cal-event ${e.type} ${status}" draggable="true" data-event="${key(e)}" title="${es(desc)}" aria-label="${es(desc)}">
       ${wide?`<span>${sd(e.date)}<br>${es(e.time)}</span>`:""}
-      <span><b>${status==="done"?"✓ ":status==="cancel"?"× ":""}${wide?"":es((e.time||"").split(/[–—-]/)[0])+" "}${es(name(e))}</b>
+      <span><b>${count?ic("alert","i s med-indicator"):""}${status==="done"?"✓ ":status==="cancel"?"× ":""}${wide?"":es((e.time||"").split(/[–—-]/)[0])+" "}${es(name(e))}</b>
       <small>${es([e.age,Season.teamName(e.teamId),e.session,wide?types[e.type]:"",e.subject===name(e)?"":e.subject,e.place].filter(Boolean).join(" · "))}</small></span>
       ${wide?`<span>${statuses[status]}</span>`:""}</button>`;
   }
@@ -220,6 +221,7 @@ const Calendar=(()=>{
     }
     update();fields.type.onchange=update;
     const applyPlan=e?null:Sessions.bind(form,true);
+    Medical.bind(form,e);
     if(e && e.type!=="training")form.querySelector('[data-cal="delete"]').onclick=()=>{
       if(source!==S)return;
       conf(e.matchData?"Удалить игру вместе с заявкой, планом и итогами?":"Удалить событие?",name(e)+" · "+sd(e.date),"Удалить",async()=>{
