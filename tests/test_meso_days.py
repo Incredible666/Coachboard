@@ -8,7 +8,7 @@ class MesoDays(BrowserCase):
         self.page.set_default_timeout(10000)
         self.page.evaluate("""() => {
             const m=newMeso();
-            Object.assign(m,{id:'winter',age:'U12',from:'2028-12-29',to:'2029-01-04',
+            Object.assign(m,{id:'winter',age:'U13',from:'2028-12-29',to:'2029-01-04',
                 weeks:[{...blankWeek(0),focus:'Тема старого плана',load:'Средняя'}]});
             S.docs=[]; S.micro=[]; S.meso=[m]; S.club.schedule=[];
             const c=nc("Рондо"); c.name="Квадрат 4 × 2"; c.desc="Игра в касание";
@@ -83,7 +83,7 @@ class MesoDays(BrowserCase):
     def test_calendar_micro_and_two_sessions(self):
         p=self.page
         p.evaluate("""() => {
-            const m=newMicro(); m.age='U12'; m.from='2028-12-29'; redate(m);
+            const m=newMicro(); m.age='U13'; m.from='2028-12-29'; redate(m);
             m.days[0].second=blankDay(); S.micro=[m];
             S.meso[0].weeks[0].days=[{themeIds:[],exercises:'Пасы в тройках',exerciseRefs:['missing']}];
             location.hash='miedit/'+m.id

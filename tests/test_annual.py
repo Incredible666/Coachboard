@@ -404,7 +404,7 @@ class Season(BrowserCase):
                 {id:'p1',name:'Сбор',from:'2028-02-28',to:'2028-02-28',goals:''},
                 {id:'p2',name:'Игры',from:'2028-02-29',to:'2028-03-04',goals:''},
                 {id:'p3',name:'Отдых',from:'2028-03-05',to:'2028-04-23',goals:''}]}];
-            S.meso=[{...newMeso(),name:'Вручную',age:'U12',from:'2028-04-01',to:'2028-04-28'}];
+            S.meso=[{...newMeso(),teamId:'',name:'Вручную',age:'U12',from:'2028-04-01',to:'2028-04-28'}];
             location.hash='annual/a'
         }""")
         manual = self.state()['meso'][0]

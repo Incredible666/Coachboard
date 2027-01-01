@@ -129,6 +129,7 @@ function normState(p){
      !validCollection(p.micro,validMicro) || !validCollection(p.meso,validMeso))return null;
   if(!Calendar.valid(p.club.schedule) || !Depth.valid(p.club,p.players))return null;
   if(!Tactics.valid(p.club.tactics) || !Themes.normalize(p))return null;
+  ensureMainTeam(p.club);
   for(const card of [...p.ex,...p.docs.flatMap(d=>d.cards)])Pitch.upgrade(card.dr);
   p.v=DATA_VERSION;
   return p;

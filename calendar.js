@@ -178,10 +178,13 @@ const Calendar=(()=>{
   function edit(e,day,cycleAge,teamId,selectedAge){
     const source=S,match=rt().p==="matches",calendar=rt().p==="calendar";
     const type=e?.type || (match || cycleAge?"match":(calendar && state.type) || "training");
+    const group=mainGroup(),filteredAge=selectedAge || (calendar && state.age);
     if(!e && calendar)teamId=state.teamId;
+    const inherit=!!cycleAge;
+    if(!e && !inherit && !teamId && (!filteredAge || filteredAge===group.age))teamId=group.teamId;
     const teamAge=teamId && S.annual.find(p=>p.teamId===teamId && Season.includes(p,day || state.date))?.age;
-    const ages=[...new Set([...S.club.ages,e?.age,cycleAge,teamAge,selectedAge].filter(Boolean))];
-    const age=e?.age || cycleAge || teamAge || selectedAge || (calendar && state.age) || (ages.includes("U12")?"U12":ages[0]);
+    const ages=[...new Set([...S.club.ages,e?.age,cycleAge,teamAge,filteredAge,group.age].filter(Boolean))];
+    const age=e?.age || cycleAge || teamAge || filteredAge || group.age;
     modal(`<form id="calForm"><h3>${e?"Событие календаря":"Новое событие"}</h3>
       <div class="mg"><label>Тип<select class="in" name="type" ${e?"disabled":""}>${options(match?{match:types.match,game:types.game}:types,type)}</select></label>
       <label>Вид<select class="in" name="subject"></select></label>
@@ -201,6 +204,7 @@ const Calendar=(()=>{
       <button class="btn gh" type="button" data-a="mclose">Отмена</button>
       <button class="btn p" type="submit">Сохранить</button></div></form>`);
     const form=$("#calForm"),fields=form.elements;
+    if(!e && !inherit)Planning.bindGroup(fields.age,fields.teamId);
     const link=form.querySelector("a");
     // При изменении полей переход в карточку не должен сбрасывать ввод.
     if(link)form.oninput=()=>{

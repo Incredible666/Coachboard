@@ -12,11 +12,11 @@ class SessionPlan(BrowserCase):
         p = self.page
         p.evaluate("""() => {
             const m=newMicro();
-            m.from="2029-01-01"; m.age="U12"; m.weekNo=4; m.amplua="Крайние защитники";
+            m.from="2029-01-01"; m.age="U13"; m.weekNo=4; m.amplua="Крайние защитники";
             redate(m);
             S.micro=[m]; S.meso=[]; S.docs=[];
             S.club.schedule=["Теория","Физподготовка","Собрание","Теория"].map((subject,i)=>({
-                id:"extra"+i,age:i===3?"U11":"U12",type:"other",subject,eventTitle:"",time:"08:0"+i,
+                id:"extra"+i,age:i===3?"U11":"U13",type:"other",subject,eventTitle:"",time:"08:0"+i,
                 date:m.from,place:"",eventNotes:"",eventStatus:i===2?"cancel":"plan"}));
             location.hash="miedit/"+m.id
         }""")
@@ -118,7 +118,7 @@ class SessionPlan(BrowserCase):
     def test_meso_template_future_micro(self):
         p = self.page
         p.evaluate("""()=>{
-          S.club.schedule=[{type:"off",age:"U12",date:"2029-01-02",subject:"Отдых",eventTitle:"",
+          S.club.schedule=[{type:"off",age:"U13",date:"2029-01-02",subject:"Отдых",eventTitle:"",
             time:"",id:"rest",place:"",eventNotes:"",eventStatus:"plan"}];location.hash="meso"
         }""")
         p.click('[data-a=mesnew]')

@@ -221,19 +221,20 @@ for(const line of tasks || []){
 }
 n.cards.forEach(function(x){addGoals(x.dr)});
 return n}
-function newDoc(){var c=S.club;U.draft={topicList:"docs",stage:"Тренировочный",themeIds:[],prepTasks:{}};
+function newDoc(){var c=S.club,group=mainGroup();U.draft={topicList:"docs",stage:"Тренировочный",themeIds:[],prepTasks:{}};
 modal('<form id="newSession"><h3>Новое занятие</h3><p class="ms">Состав ('+S.players.length+' чел.) переносится в бланк автоматически</p><div class="mg">'+
 '<div class="f"><label>Дата</label><input class="in" type="date" id="nd" required value="'+td()+'"></div>'+
-'<div class="f"><label>Возраст</label><select class="in" id="na">'+c.ages.map(function(a){return "<option"+(a=="U12"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div>"+
+'<div class="f"><label>Возраст</label><select class="in" id="na">'+c.ages.map(function(a){return "<option"+(a===group.age?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div>"+
 '<div class="f"><label>Место</label><select class="in" id="np">'+c.places.map(function(a){return "<option>"+es(a)+"</option>"}).join("")+"</select></div>"+
 '<div class="f"><label>Время</label><input class="in" id="nt" value="15:30 – 17:00"></div>'+
 '<div class="f"><label>День по МЦ</label><input class="in" id="nm" value="MD-5"></div>'+
 '<div class="f"><label>Нагрузка</label><select class="in" id="nl">'+c.loads.map(function(a){return "<option"+(a=="Высокая"?" selected":"")+">"+es(a)+"</option>"}).join("")+"</select></div></div>"+
-Planning.teamField()+'<label class="f">Вид занятия<select class="in" id="ns">'+Calendar.subjects.training.map(v=>'<option>'+es(v)+'</option>').join("")+'</select></label><div class="day-plan"></div>'+
+Planning.teamField(group.teamId)+'<label class="f">Вид занятия<select class="in" id="ns">'+Calendar.subjects.training.map(v=>'<option>'+es(v)+'</option>').join("")+'</select></label><div class="day-plan"></div>'+
 '<div class="f"><label for="draftStage">Этап подготовки</label><select class="in" id="draftStage"><option>Тренировочный</option><option>Начальная подготовка</option><option>Совершенствование спортивного мастерства</option><option>Высшее спортивное мастерство</option></select></div>'+
 '<div id="draftThemes">'+TopicUI.panel("draft",U.draft)+'</div><div class="ma"><button type="button" class="btn" data-a="mclose">Отмена</button><button class="btn p" type="submit" data-a="dcreate">'+ic("check","i s")+"Создать бланк</button></div></form>");
 const form=$("#newSession");
 if(rt().p==="home")Home.prefill(form);
+Planning.bindGroup($("#na"),form.elements.teamId);
 const applyPlan=Sessions.bind(form),source=S;
 Medical.bind(form);
 form.onsubmit=async ev=>{

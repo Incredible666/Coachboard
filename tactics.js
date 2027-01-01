@@ -33,7 +33,7 @@ const Tactics=(()=>{
     lineup.slice(0,11).forEach((p,i)=>spots[first+i].player=player(p));
     return {date:td(),teamId:defaultTeam(),kind:"4-3-3",spots,rivals:[],ball:xy([50,50])};
   }
-  const defaultTeam=()=>Season.teams().length===1?Season.teams()[0].id:"";
+  const defaultTeam=()=>mainGroup().teamId || (Season.teams().length===1?Season.teams()[0].id:"");
   function fromMatch(e){
     const squad=e.matchData.squad;
     if(Matches.duplicates(e).length)return toast("Исправьте повторяющиеся номера в заявке","err");

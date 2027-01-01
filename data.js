@@ -37,11 +37,22 @@ function unlinkDay(day){
     }
   }
 }
+const MAIN_AGE="U13";
+function mainGroup(club=S.club){
+  const age=club.ages.includes(MAIN_AGE)?MAIN_AGE:club.ages[0] || "Все возрасты";
+  const team=club.planTeams?.find(t=>t.name.trim().toUpperCase()===age);
+  return {age,teamId:team?.id || ""};
+}
+// В старых копиях у клуба могли быть только возрасты без команд.
+function ensureMainTeam(club){
+  if(club.ages.includes(MAIN_AGE) && !club.planTeams?.length)
+    club.planTeams=[{id:"u13",name:MAIN_AGE}];
+}
 function newMicro(){
   const from=microDate(td(),-((new Date().getDay()+6)%7));
   const days=Array.from({length:7},blankDay);
   const cycle={id:uid(),themeIds:[],mc:1,name:"Тренировочный микроцикл",
-    age:S.club.ages.includes("U12")?"U12":S.club.ages[0]||"Все возрасты",
+    ...mainGroup(),
     weekNo:1,from,amplua:"",goals:GC.map(c=>({t:"",c})),days,notes:"",upd:Date.now()};
   redate(cycle);
   return cycle;
@@ -52,10 +63,10 @@ function blankWeek(index){
 function periodWeeks(from,to){
   return Math.ceil(((Date.parse(to)-Date.parse(from))/86400000+1)/7);
 }
-function newMeso(ages=S.club.ages){
+function newMeso(club=S.club){
   const d=new Date(),from=iso(new Date(d.getFullYear(),d.getMonth(),1)),to=iso(new Date(d.getFullYear(),d.getMonth()+1,0));
   return {id:uid(),themeIds:[],name:MON[d.getMonth()]+" · мезоцикл",
-    age:ages.includes("U12")?"U12":ages[0]||"Все возрасты",from,to,goals:"",notes:"",
+    ...mainGroup(club),from,to,goals:"",notes:"",
     weeks:Array.from({length:periodWeeks(from,to)},(_,i)=>blankWeek(i)),upd:Date.now()};
 }
 
@@ -102,6 +113,8 @@ function detachLinks(rows,field,id){
 
 /* ---------- ДЕМО-НАБОР ---------- */
 function seed(){
+const club={ages:["U10","U11","U12",MAIN_AGE,"U14","U15"]};
+ensureMainTeam(club);
 var nm="Аглямзянов Михаил;Баранов Иван;Баркенхоев Мухаммад;Беляев Савелий;Волощенко Иван;Иванов Константин;Иванчук Глеб;Кассихин Александр;Мартюхов Тимофей;Махматов Алексей;Охенхен Данила;Педан Кирилл;Пинчук Даниил;Прасолов Максим;Сафин Марат;Суджашвили Давид;Толстых Владислав;Утин Артемий;Халилов Кирилл;Шабаев Сергей".split(";"),
 gk="Краснокутский Матвей;Сухарев Герман".split(";");
 var ps=nm.map(function(n){return{id:uid(),name:n,gk:false,year:""}}).concat(gk.map(function(n){return{id:uid(),name:n,gk:true,year:""}}));
@@ -115,12 +128,12 @@ c3.dr.shapes=[bx("r",60,120,560,430,BL,2.2),I("player",160,190,{c2:BL,n:7}),I("p
 var c4=nc("О.Ч.3.");c4.desc="Футбол 9+1\nОфсайды по линиям\nГол после длинной передачи по центру за спину — за 2.\nНачало всегда от ворот, аутов нет.";c4.mu="– искать, где преимущество\n– открываться под партнеров\n– реагировать на потерю\n– играть вперёд\n– играть надёжно";c4.p={key:"",phase:"Игра",total:"30 мин",series:"2 тайма по 15",reps:"Смена по 3 мин",pause:"",pchar:"",vol:"",int:"5"};
 c4.dr.shapes=[sg("l",40,500,640,500,BL,2.2),I("player",120,230,{c2:BL,n:2}),I("player",250,270,{c2:RD,n:3}),I("player",390,240,{c2:BL,n:4}),I("player",510,280,{c2:RD,n:5}),I("player",180,390,{c2:BL,n:6}),I("player",310,430,{c2:RD,n:7}),I("player",440,410,{c2:BL,n:8}),I("player",350,540,{c2:RD,n:11}),I("player",340,180,{c2:"#111111",n:1}),I("ball",345,505,{s:.75}),tx(520,320,"43 м"),tx(540,545,"9 м")];
 [c1,c2,c3,c4].forEach(function(c){addGoals(c.dr)});
-function mk(date,cards,tasks,abs){return{id:uid(),date:date,age:"U12",stage:"Тренировочный",time:"15:30 – 17:00",place:"Салют 1/2",club:"Академия ФК Космос",coaches:"Безумов Е.С.\nМусагалиев Д.Р.\nКуфин Д.В.",load:"Высокая",regime:"Развивающий",vol:"",md:"MD-5",gk:"0",field:"17+6",period:"Соревновательный",tasks:tasks,roster:ro(abs),cards:cards,pre:"",post:"",an:{struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:"",out:""},upd:Date.now()}}
+function mk(date,cards,tasks,abs){return{id:uid(),date:date,...mainGroup(club),stage:"Тренировочный",time:"15:30 – 17:00",place:"Салют 1/2",club:"Академия ФК Космос",coaches:"Безумов Е.С.\nМусагалиев Д.Р.\nКуфин Д.В.",load:"Высокая",regime:"Развивающий",vol:"",md:"MD-5",gk:"0",field:"17+6",period:"Соревновательный",tasks:tasks,roster:ro(abs),cards:cards,pre:"",post:"",an:{struct:"",coop:"",disc:"",match:"",means:"",coach:"",real:"",int:"",benefit:"",out:""},upd:Date.now()}}
 var d1=mk("2026-12-01",[c1,c2,c3,c4],["Продвижение из зоны 1 в зону 2 по флангу","Техника удара по мячу различными способами","Развитие координационных способностей",""],["Баркенхоев Мухаммад","Кассихин Александр","Педан Кирилл","Сафин Марат"]);
 var c5=cl(c1);c5.id=uid();c5.desc="Разминочный бег + мобильность\nЛестница, барьеры, ускорения 60% по сигналу.";
 var c6=cl(c4);c6.id=uid();c6.title="О.Ч.1.";c6.desc="Игра 8х8 на 4 ворот\nСмена направления после отбора.";c6.p.total="24 мин";
-var d2=mk("2026-11-27",[c5,c6],["Ведение со сменой ритма","Завершение атаки после отбора",""],["Утин Артемий"]);d2.age="U11";d2.md="MD-3";d2.load="Средняя";d2.field="14+4";d2.place="Салют 2";
-var mi={id:uid(),mc:1,name:"Тренировочный микроцикл",age:"U12",weekNo:1,from:"2026-11-23",to:"2026-11-29",amplua:"–",notes:"",upd:Date.now(),
+var d2=mk("2026-11-27",[c5,c6],["Ведение со сменой ритма","Завершение атаки после отбора",""],["Утин Артемий"]);d2.md="MD-3";d2.load="Средняя";d2.field="14+4";d2.place="Салют 2";
+var mi={id:uid(),mc:1,name:"Тренировочный микроцикл",...mainGroup(club),weekNo:1,from:"2026-11-23",to:"2026-11-29",amplua:"–",notes:"",upd:Date.now(),
 goals:[{t:"Продвижение мяча во всех зонах по флангу",c:GC[0]},{t:"Техника удара по мячу различными способами",c:GC[1]},{t:"Развитие координационных и скоростных способностей",c:GC[2]},{t:"Развитие всех свойств внимания",c:GC[3]}],
 days:[["2026-11-23","MD-4","Развивающий","Салют 1/2","15:30 – 17:00","–","Высокая","90'","Теория 20'","1. Продвижение зона 1–2 по флангу\n2. Техника удара по мячу различными способами\n3. Развитие координационных способностей"],
 ["2026-11-24","MD-3","Развивающий","Салют 1/2","15:30 – 17:00","Спринты 8х20м, 15'","Высокая","20+90'","–","1. Продвижение зона 2–3 по флангу\n2. Техника удара по мячу различными способами\n3. Развитие скоростных способностей"],
@@ -131,8 +144,8 @@ days:[["2026-11-23","MD-4","Развивающий","Салют 1/2","15:30 – 
 ["2026-11-29","MD","Игровой","Игра с Красногвардейцем","–","–","Игра","–","–","Победить"]].map(function(a,i){
 return{date:a[0],wd:WD[i],md:a[1],nature:a[2],place:a[3],time:a[4],pre:a[5],magnitude:a[6],volume:a[7],theory:a[8],tasks:a[9],docId:null}})};
 [d1,d2].forEach(function(d){mi.days.forEach(function(x){if(x.date==d.date&&!x.docId)x.docId=d.id})});
-var me=newMeso(["U12"]);me.name="Декабрь · соревновательный";me.from="2026-11-30";me.to="2026-12-27";me.goals="Стабильность владения под давлением, реализация моментов";me.weeks.length=4;me.weeks[0].microId=mi.id;
-var state={v:DATA_VERSION,club:{name:"Академия ФК Космос",ages:["U10","U11","U12","U13","U14","U15"],places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:defaultRegimes.slice(),weeklyRegimes:true,periods:["Соревновательный","Подготовительный","Переходный"]},
+var me=newMeso(club);me.name="Декабрь · соревновательный";me.from="2026-11-30";me.to="2026-12-27";me.goals="Стабильность владения под давлением, реализация моментов";me.weeks.length=4;me.weeks[0].microId=mi.id;
+var state={v:DATA_VERSION,club:{name:"Академия ФК Космос",...club,places:["Салют 1/2","Салют 2","Парковая 1/2","Манеж"],loads:["Низкая","Средняя","Высокая"],regimes:defaultRegimes.slice(),weeklyRegimes:true,periods:["Соревновательный","Подготовительный","Переходный"]},
 players:ps,docs:[d1,d2],micro:[mi],meso:[me],ex:[c1,c2,c3,c4].map(function(c){var e=cl(c);e.id=uid();e.name=c.title+" · "+c.desc.split("\n")[0];return e}),views:[],set:{theme:"dark"}};
 Themes.normalize(state);
 return state}

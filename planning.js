@@ -35,13 +35,25 @@ var Planning=(()=>{
         `<option value="${t.id}" ${selected===t.id?"selected":""}>${es(t.name)}</option>`).join("")}</select></label>`:"";
   }
 
+  // Выбор другого возраста не должен незаметно оставить команду U13.
+  function bindGroup(age,team){
+    if(!team)return;
+    const group=mainGroup(),value=team.id==="planTeam"?Season.teamName(group.teamId):group.teamId;
+    if(!value || team.value!==value || age.value!==group.age)return;
+    let manual=false;
+    team.addEventListener("input",()=>{manual=true});
+    age.addEventListener("input",()=>{
+      if(!manual)team.value=age.value===group.age?value:"";
+    });
+  }
+
   function edit(list,id,copy=false,fromTemplate=false,week=null){
     const source=S, micro=list==="micro", meso=list==="meso", cycle=micro||meso;
     const original=id && S[list].find(p=>p.id===id);
     if(id && !original)return;
     const plan=original?cl(original):micro?newMicro():meso?newMeso():{
       id:uid(),year:fromTemplate?2026:new Date().getFullYear(),name:"",goals:"",themeIds:[],
-      age:S.club.ages.includes("U12")?"U12":S.club.ages[0]||"Все возрасты"
+      ...mainGroup()
     };
     if(week){
       const {block,index}=week,dates=Meso.dates(block,index);
@@ -91,6 +103,7 @@ var Planning=(()=>{
       '<button type="button" class="btn gh" data-a="mclose">Отмена</button>'+
       '<button type="submit" class="btn p">'+ic("check","i s")+submit+'</button></div></form>');
     const form=$("#planForm"),error=$("#planError");
+    if(!original && !week)bindGroup($("#planAge"),cycle?form.elements.teamId:$("#planTeam"));
     if(!cycle)Season.bindOptions();
     let count,block;
     const team=form.elements.teamId;
@@ -206,5 +219,5 @@ var Planning=(()=>{
     });
   }
 
-  return {annual,edit,removePlan,ageOptions,teamField};
+  return {annual,bindGroup,edit,removePlan,ageOptions,teamField};
 })();

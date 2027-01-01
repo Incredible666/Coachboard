@@ -116,7 +116,7 @@ const Matches=(()=>{
     }
     const action=ev.target.closest("[data-game]")?.dataset.game;
     if(!action)return;
-    if(action==="new")return Calendar.edit(null,td(),filter);
+    if(action==="new")return Calendar.edit(null,td(),undefined,undefined,filter);
     const e=current();
     if(!e)return;
     if(action==="board")return Tactics.fromMatch(e);

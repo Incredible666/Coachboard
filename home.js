@@ -28,7 +28,7 @@ const Home=(()=>{
   function choices(){
     const options=[["","Все команды"],...Season.teams().map(t=>["team:"+t.id,t.name]),
       ...[...new Set([...S.club.ages,...S.docs.map(d=>d.age),...S.annual.map(p=>p.age)])]
-        .filter(a=>a && a!=="Все возрасты").map(a=>["age:"+a,a])];
+        .filter(a=>a && a!=="Все возрасты").map(a=>["age:"+a,Season.teams().some(t=>t.name===a)?"Возраст · "+a:a])];
     if(!options.some(([k])=>scope===k))scope="";
     return options.map(([k,label])=>`<option value="${es(k)}" ${scope===k?"selected":""}>${es(label)}</option>`).join("");
   }
@@ -228,7 +228,9 @@ const Home=(()=>{
     if(home==="event")Calendar.edit(null,td(),undefined,team(),age());
   });
   function prefill(form){
-    if(form.elements.teamId)form.elements.teamId.value=team();
+    if(!scope)return;
+    const primary=mainGroup();
+    if(form.elements.teamId)form.elements.teamId.value=team() || (age()===primary.age?primary.teamId:"");
     const group=age() || S.annual.find(p=>team() && p.teamId===team() && Season.includes(p,td()))?.age;
     if(group && S.club.ages.includes(group))$("#na").value=group;
   }
