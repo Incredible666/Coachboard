@@ -297,7 +297,9 @@ const Tactics=(()=>{
       <label class="f">На дату<input type="date" class="in" name="day" required value="${d.date || td()}"></label>
       <p class="ms">Если номер не назначен, на фишке будет прочерк. Для разовых номеров откройте доску из заявки на матч.</p>
       <div class="ma"><button class="btn p">Применить</button></div></form>`);
-    $("#tContext").onsubmit=e=>{
+    // Сначала дожидаемся записи, потом закрываем форму: перезагрузка
+    // страницы сразу после применения не должна потерять контекст.
+    $("#tContext").onsubmit=async e=>{
       e.preventDefault();
       const f=e.target.elements;
       if(!Season.validDay(f.day.value))return toast("Проверьте дату","err");
@@ -305,8 +307,8 @@ const Tactics=(()=>{
       delete d.pool;
       d.teamId=f.team.value;
       d.date=f.day.value;
+      await refresh();
       mclose();
-      refresh();
     };
   }
   function settings(){
@@ -327,15 +329,15 @@ const Tactics=(()=>{
     }
     options();
     f.format.onchange=options;
-    form.onsubmit=e=>{
+    form.onsubmit=async e=>{
       e.preventDefault();
       const n=+f.format.value,kind=f.opponent.value;
       if(n!==size)resize(d,formats[n][0]);
       if(kind)d.rivals=kind==="none"?[]:positions(kind).map(p=>({...p,x:100-p.x}));
       Object.assign(d,{home:f.home.value,away:f.away.value,photos:f.photos.checked});
       selected=null;
+      await refresh();
       mclose();
-      refresh();
     };
   }
   function arrows(d){

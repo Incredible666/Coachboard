@@ -43,12 +43,14 @@ class Players(BrowserCase):
         p.click('[data-tactic=settings]')
         p.check('#tSettings [name=photos]')
         p.click('#tSettings .btn.p')
+        p.wait_for_selector('#tSettings', state='detached')
         for team, day, expected in [('north','2026-08-01','14'), ('south','2026-08-01','–'),
                                     ('north','2026-07-31','–'), ('north','2026-08-01','14')]:
             p.click('[data-tactic=context]')
             p.select_option('#tContext [name=team]',team)
             p.fill('#tContext [name=day]',day)
             p.click('#tContext .btn.p')
+            p.wait_for_selector('#tContext', state='detached')
             self.assertEqual(p.text_content('.t-token.own b'), expected)
         p.reload()
         p.wait_for_selector('.t-token.own img')

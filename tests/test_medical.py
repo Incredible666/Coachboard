@@ -44,6 +44,7 @@ class Medical(BrowserCase):
         self.assertEqual(p.evaluate("at('2027-02-01').status"),'out')
         p.evaluate("location.hash='home'")
         p.click('[data-widget=attention] [data-med=due]')
+        p.wait_for_selector('a.med-row')
         self.assertEqual(p.locator('a.med-row').count(),1)
         p.click('a.med-row')
         p.click('[data-med=read]')

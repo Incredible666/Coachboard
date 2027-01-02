@@ -123,6 +123,7 @@ class Season(BrowserCase):
         south, north = self.state()['annual']
         self.assertNotEqual(south['teamId'], north['teamId'])
         p.locator('.annual-list article').filter(has_text='Север').locator('.open-season').click()
+        p.wait_for_selector('.season-months button')
         self.assertEqual(p.locator('.season-months button').count(), 2)
         p.click('[data-season=add]')
         self.assertEqual(p.input_value('#calForm [name=date]'), '2026-12-15')
