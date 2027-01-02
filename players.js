@@ -1,4 +1,4 @@
-/* Профиль один на игрока. Номер действует в команде с первой по последнюю дату включительно. */
+/* Профиль один на игрока. Номер один на игрока (p.number) и применяется везде; история сезонных записей — только отображение. */
 "use strict";
 const Players=(()=>{
   let query="",planFilter="";
@@ -8,7 +8,7 @@ const Players=(()=>{
   const plans=()=>S.annual.filter(a=>a.teamId).sort((a,b)=>Season.start(b).localeCompare(Season.start(a)));
   const active=(n,date)=>n.from<=date && date<=n.to;
   const overlaps=(n,m)=>n.teamId===m.teamId && n.from<=m.to && m.from<=n.to;
-  const numberAt=(p,teamId,date)=>p.numbers?.find(n=>n.teamId===teamId && active(n,date))?.number;
+  const numberAt=(p,teamId,date)=>p.number ?? p.numbers?.find(n=>active(n,date))?.number;
   const fmt=d=>d.split("-").reverse().join(".");
   const range=n=>fmt(n.from)+" – "+fmt(n.to);
   const team=n=>Season.teamName(n.teamId) || n.team;
@@ -23,6 +23,7 @@ const Players=(()=>{
       (t.teamId==="" || validId(t.teamId)) && (t.from==="" || Season.validDay(t.from)) &&
       (t.to==="" || Season.validDay(t.to)) && (!t.to || t.from<=t.to))) &&
       (!p.birthDate || Season.validDay(p.birthDate)) &&
+      (p.number===undefined || (Number.isInteger(p.number) && p.number>=1 && p.number<=99)) &&
       (!p.position || Object.hasOwn(Depth.labels,p.position)) &&
       (p.extraPositions===undefined || Array.isArray(p.extraPositions) &&
         p.extraPositions.every(k=>Object.hasOwn(Depth.labels,k) && k!==position(p)) &&
@@ -54,18 +55,18 @@ const Players=(()=>{
   function rows(ctx=Attendance.scope(planFilter)){
     const today=td(),q=Themes.fold(query).trim();
     const lines=S.players.slice().sort((a,b)=>Number(!!a.gk)-Number(!!b.gk)).map(p=>{
-      const numbers=(p.numbers || []).filter(n=>planFilter?n.planId===planFilter:active(n,today)).sort(byDate);
-      const plan=ctx.selected;
-      if(plan && !numbers.length && !p.stays?.some(t=>t.teamId===plan.teamId &&
+      const number=numberAt(p,"",today),plan=ctx.selected;
+      if(plan && p.stays?.length && !p.stays?.some(t=>t.teamId===plan.teamId &&
           (!t.to || t.to>=Season.start(plan)) && (!t.from || t.from<=Season.end(plan))))return "";
       if(q){
-        const fields=[p.name,positions(p),Depth.labels[position(p)],...(p.extraPositions || []).map(k=>Depth.labels[k]),...numbers.map(n=>team(n))];
-        if(/^№?\d+$/.test(q)?!numbers.some(n=>n.number===Number(q.replace("№",""))):!Themes.fold(fields.join(" ")).includes(q))return "";
+        const fields=[p.name,positions(p),Depth.labels[position(p)],...(p.extraPositions || []).map(k=>Depth.labels[k]),
+          ...(p.stays || []).map(t=>Season.teamName(t.teamId)||t.team)];
+        if(/^№?\d+$/.test(q)?number!==Number(q.replace("№","")):!Themes.fold(fields.join(" ")).includes(q))return "";
       }
       return `<div class="player-line">
         <input type="checkbox" class="ck" data-c="sel" data-id="${p.id}" aria-label="Выбрать · ${es(p.name)}" ${U.sel[p.id]?"checked":""}>
-        <a href="#player/${p.id}">${shirt(numbers[0]?.number)}<span><b>${es(p.name || "Без имени")}</b>
-          <small>${numbers.map((n,i)=>es(team(n))+(i?" · № "+n.number:"")+(planFilter?" · "+range(n):"")).join("<br>") || "Без номера"}</small></span></a>
+        <a href="#player/${p.id}">${shirt(number)}<span><b>${es(p.name || "Без имени")}</b>
+          <small>${(p.stays || []).map(t=>es(Season.teamName(t.teamId)||t.team)).join(" · ") || "Весь клуб"}</small></span></a>
         <span class="player-role">${es(positions(p))}</span><span class="player-age">${es(age(p))}</span>
         <span class="player-foot">${es(Depth.profile(p).foot)}</span>${MedicalUI.chip(p)}${Attendance.chip(p,ctx)}
         <button class="ib dg" data-a="pdel" data-id="${p.id}" aria-label="Удалить · ${es(p.name)}">${ic("trash","i s")}</button>
@@ -80,7 +81,7 @@ const Players=(()=>{
     return Tactics.tabs(false)+`<section id="players">
       <div class="vh"><h2>Состав клуба</h2><button class="btn p" data-a="padd">${ic("plus","i s")}Игрок</button></div>
       <div class="player-filter"><label class="sr">${ic("search")}<input type="search" class="in" id="playerQuery" value="${es(query)}" placeholder="Игрок, команда, позиция или номер" aria-label="Поиск игрока"></label>
-      <select class="in" aria-label="Команда и сезон" id="playerSeason"><option value="">Все игроки · номера на сегодня</option>
+      <select class="in" aria-label="Команда и сезон" id="playerSeason"><option value="">Все игроки</option>
        ${choices.map(a=>option(a.id,seasonChoice(a),planFilter)).join("")}</select></div>
       ${count?`<div class="bb"><b>Выбрано · ${count}</b><button class="btn sm p" data-a="to-board">На доску</button>
         <button class="btn sm dg" data-a="bdel">Удалить</button><button class="btn sm gh" data-a="bclr">Снять</button></div>`:""}
@@ -91,36 +92,31 @@ const Players=(()=>{
     if(!p)return '<a href="#club" class="btn">Игрок не найден · К составу</a>';
     const source=S.docs.find(d=>d.id===location.hash.split("/")[2] && d.roster.some(r=>r.pid===id));
     const numbers=(p.numbers || []).slice().sort(byDate),today=td(),s=Depth.profile(p);
-    const current=numbers.filter(n=>active(n,today));
+    const current=numbers.filter(n=>active(n,today)),number=numberAt(p,"",today);
     const details=[["Дата рождения",p.birthDate?fmt(p.birthDate):p.year?p.year+" г.":"—"],["Возраст",age(p)],
       ["Основная позиция",Depth.labels[position(p)] || "Полевой"],["Другие позиции",p.extraPositions?.join(", ") || "—"],
+      ["Игровой номер",number?"№ "+number:"—"],
       ["Ведущая нога",s.foot],["По оценке тренера",s.available && p.scout?s.available:"Не указана"]];
     for(const t of p.stays || [])details.push([Season.teamName(t.teamId) || "Клуб",
       [t.from && "с "+fmt(t.from),t.to && "по "+fmt(t.to)].filter(Boolean).join(" ") || "Все даты"]);
-    const history=numbers.map(n=>{
-      const a=S.annual.find(x=>x.id===n.planId);
-      return `<div class="number-line">${shirt(n.number)}<div><b>${es(team(n))}</b>
-        ${active(n,today)?'<span class="number-live">Сейчас</span>':""}
-        <small>${es(n.season)}<span class="number-dates">${range(n)}</span></small></div>
-        <div class="number-actions">${n.from<n.to && a?`<button class="btn sm" data-player-action="change" data-number="${n.id}">Сменить</button>`:""}
-          <button class="ib" data-player-action="correct" data-number="${n.id}" title="Исправить запись" aria-label="Исправить запись">${ic("edit","i s")}</button></div></div>`;
-    }).join("");
+    const history=numbers.map(n=>`<div class="number-line">${shirt(n.number)}<div><b>${es(team(n))}</b>
+      ${active(n,today)?'<span class="number-live">Сейчас</span>':""}
+      <small>${es(n.season)}<span class="number-dates">${range(n)}</span></small></div></div>`).join("");
     const entries=[...S.docs.filter(d=>d.roster.some(r=>r.pid===id)),
       ...(S.club.schedule || []).filter(e=>e.matchData?.squad?.some(x=>x.id===id))]
       .sort((a,b)=>b.date.localeCompare(a.date)).slice(0,5);
     return `<section id="playerProfile">
       <div class="player-back"><a href="#club">${ic("lf","i s")}К составу</a>${source?`<a href="#doc/${source.id}">К занятию · ${sd(source.date)}</a>`:""}</div>
-      <div class="profile-top">${p.avatar?`<img class="player-avatar" alt="" src="${p.avatar}">`:shirt(current[0]?.number)}<div><h2>${es(p.name || "Без имени")}</h2>
-      <p>${es([positions(p),...current.map((n,i)=>team(n)+(i?" · № "+n.number:""))].join(" · "))}</p></div>
+      <div class="profile-top">${p.avatar?`<img class="player-avatar" alt="" src="${p.avatar}">`:shirt(number)}<div><h2>${es(p.name || "Без имени")}</h2>
+      <p>${es(positions(p))}</p></div>
       <button class="btn" data-player-action="edit">${ic("edit","i s")}Изменить профиль</button></div>
       ${MedicalUI.profile(p)}
       ${Attendance.profile(p,planFilter)}
       <div class="profile-grid">
         <section><h3>Об игроке</h3><dl>${details.map(([label,value])=>`<div><dt>${label}</dt><dd>${es(value)}</dd></div>`).join("")}</dl></section>
-        <section><div class="number-head"><h3>История номеров</h3>
-        ${plans().length?'<button class="btn sm p" data-player-action="add">'+ic("plus","i s")+'Добавить номер</button>':'<a class="btn sm" href="#annual">Годовые планы</a>'}</div>
-        ${history || empty("Игровой номер пока не назначен.")}
-        ${plans().length?"":empty("Создайте годовой план с названием команды и датами сезона, чтобы назначить номер.")}</section>
+        <section><div class="number-head"><h3>История номеров</h3></div>
+        <p class="ms">Номер задаётся один раз в профиле игрока · здесь — прежние сезонные записи для истории.</p>
+        ${history || empty("Записей о номерах нет · номер задаётся в профиле.")}</section>
         <section><h3>Оценка тренера</h3><dl><div><dt>Уровень</dt><dd>${s.level?s.level+" / 5":"—"}</dd></div>
         <div><dt>Потенциал</dt><dd>${s.potential?s.potential+" / 5":"—"}</dd></div></dl>
         <p class="player-note">${es(s.note || "Заметок пока нет.")}</p></section>
@@ -178,6 +174,7 @@ const Players=(()=>{
       <label>Если известен только год<input class="in" type="number" name="year" min="1900" max="${td().slice(0,4)}" value="${es(item.year)}"></label>
       <label>Основная позиция<select class="in" name="position"><option value="">Полевой</option>
       ${roles.map(([k,label])=>option(k,k+" · "+label,position(item))).join("")}</select></label>
+      <label>Игровой номер<input class="in" type="number" name="number" min="1" max="99" inputmode="numeric" placeholder="1–99" value="${item.number ?? ""}"></label>
       ${select("foot","Ведущая нога",Depth.feet)}
       </div><fieldset><legend>Другие позиции</legend>${roles.map(([k,label])=>`<label title="${label}"><input type="checkbox" name="extra" value="${k}" ${item.extraPositions?.includes(k)?"checked":""}>${k}</label>`).join("")}</fieldset>
       <div class="mg">${select("available","По оценке тренера",Depth.readiness)}${select("level","Уровень",scale)}${select("potential","Потенциал",scale)}</div>
@@ -214,62 +211,8 @@ const Players=(()=>{
         if(!form.isConnected)return;
       }
       commit(form,p,{...item,avatar,stays,id:item.id || uid(),name,birthDate:f.birth.value,year:f.birth.value.slice(0,4) || f.year.value,
-        position:f.position.value,gk:f.position.value==="ВР",extraPositions:new FormData(form).getAll("extra"),
+        position:f.position.value,gk:f.position.value==="ВР",number:f.namedItem("number").valueAsNumber || undefined,extraPositions:new FormData(form).getAll("extra"),
         scout:{...s,foot:f.foot.value,available:f.available.value,level:+f.level.value,potential:+f.potential.value,note:f.note.value}});
-    };
-  }
-  function assign(p,old,change){
-    const choices=plans(),correct=old && !change;
-    const plan=choices.find(a=>a.id===(old?.planId || planFilter)) || choices.find(a=>Season.includes(a,td())) || choices[0];
-    const label=correct?"Исправить запись":change?"Сменить номер или команду":"Добавить номер";
-    modal(`<form id="numberForm"><h3>${label}</h3>
-      <p class="ms">${es(p.name)}${old?" · № "+old.number+" · "+es(team(old)):""}</p>
-      ${correct?`<p>${es(old.season)}</p>`:`<label class="f">Команда и сезон<select class="in" name="plan">
-        ${choices.map(a=>option(a.id,seasonChoice(a),plan.id)).join("")}</select></label>`}
-      <label class="f">Игровой номер<input class="in" type="number" required name="number" min="1" max="99" inputmode="numeric" placeholder="1–99" value="${correct?old.number:""}"></label>
-      <div class="mg"><label>С даты<input class="in" type="date" name="from" required></label>
-      <label>По дату включительно<input class="in" type="date" name="to" required></label></div>
-      <p class="ms" id="numberHint"></p>
-      ${correct?'<button class="btn sm dg" type="button" id="removeNumber">Удалить ошибочную запись</button>':""}${controls}</form>`);
-    const form=$("#numberForm"),f=form.elements,error=form.querySelector("[role=alert]");
-    const selected=()=>S.annual.find(a=>a.id===(correct?old.planId:f.plan.value));
-    function hint(){
-      $("#numberHint").textContent=change && f.from.value && f.from.value>old.from?
-        "№ "+old.number+" останется в истории до "+fmt(f.from.value<=old.to?microDate(f.from.value,-1):old.to)+" включительно.":
-        correct?"Для смены номера с сохранением прошлого используйте «Сменить».":"Даты должны входить в выбранный сезон.";
-    }
-    function dates(){
-      const a=selected();
-      const start=a?Season.start(a):old.from,end=a?Season.end(a):old.to;
-      f.from.min=f.to.min=start;f.from.max=f.to.max=end;
-      f.to.value=correct?old.to:change && a.id===old.planId?old.to:end;
-      f.from.value=correct?old.from:start;
-      if(change){
-        const earliest=microDate(old.from,1);
-        f.from.min=earliest>start?earliest:start;
-        f.from.value=td()>=f.from.min && td()<=f.to.value?td():f.from.min;
-      }
-      hint();
-    }
-    dates();f.from.onchange=hint;
-    if(!correct)f.plan.onchange=dates;
-    else $("#removeNumber").onclick=()=>conf("Удалить запись о номере?","№ "+old.number+" · "+range(old)+". Номер исчезнет и из истории игрока.","Удалить",
-      ()=>commit(form,p,{...p,numbers:p.numbers.filter(n=>n!==old)}));
-    form.onsubmit=e=>{
-      e.preventDefault();
-      const a=selected(),from=f.from.value,to=f.to.value,number=f.number.valueAsNumber;
-      const fail=msg=>error.textContent=msg;
-      if(from>to)return fail("Окончание периода раньше начала.");
-      if(change && from<=old.from)return fail("Начало должно быть позже "+fmt(old.from)+".");
-      if(change && a.id===old.planId && number===old.number)return fail("Выберите другой номер или команду.");
-      const record={...(correct?old:{id:uid(),planId:a.id,seasonId:a.seasonId || a.id,teamId:a.teamId,
-        team:Season.teamName(a.teamId),season:[a.name || a.year,a.age].filter(Boolean).join(" · ")}),from,to,number};
-      const numbers=(p.numbers || []).filter(n=>!correct || n!==old).map(n=>
-        change && n===old && from<=old.to?{...n,to:microDate(from,-1)}:n);
-      if(numbers.some(n=>overlaps(n,record)))return fail("На эти даты у игрока уже есть номер в команде. Выберите «Сменить» у прежнего номера или уточните даты.");
-      const other=S.players.find(x=>x!==p && x.numbers?.some(n=>number===n.number && overlaps(n,record)));
-      if(other)return fail("№ "+number+" уже занят в этой команде на выбранные даты. Игрок — "+other.name+".");
-      commit(form,p,{...p,numbers:[...numbers,record]});
     };
   }
   document.addEventListener("input",e=>{
@@ -288,7 +231,6 @@ const Players=(()=>{
     const p=member(rt().id),action=button.dataset.playerAction;
     if(!p)return;
     if(action==="edit")return edit(p);
-    assign(p,p.numbers?.find(n=>n.id===button.dataset.number),action==="change");
   });
   return {list,view,edit,numberAt,validRoster};
 })();

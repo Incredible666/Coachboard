@@ -152,7 +152,7 @@ class Attendance(BrowserCase):
         self.assertTrue(p.evaluate('!!normState(cl(S))'))
         p.click('.player-back a')
         p.select_option('#playerSeason','a')
-        self.assertEqual(p.locator('.player-line a').count(),1)
+        self.assertEqual(p.locator('.player-line input[data-id=p0]').count(),1)
         self.assertIn('120 / 120',p.inner_text('[data-att-player=p0]'))
 
 

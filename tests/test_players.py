@@ -1,4 +1,4 @@
-"""Профили и история номеров на границах сезонов."""
+"""Профиль игрока: один номер на игрока, сезонные записи — только история."""
 from test_backups import BrowserCase
 
 
@@ -21,19 +21,18 @@ class Players(BrowserCase):
         }""")
         p.wait_for_selector('#players')
 
-    def number(self, plan, n, start, change=False):
+    def set_number(self, pid, n):
         p = self.page
-        p.locator('[data-player-action=change]' if change else '[data-player-action=add]').first.click()
-        p.select_option('#numberForm [name=plan]', plan)
-        p.fill('#numberForm [name=number]', str(n))
-        p.fill('#numberForm [name=from]', start)
-        p.click('#numberForm [type=submit]')
+        p.click(f'[href="#player/{pid}"]')
+        p.click('[data-player-action=edit]')
+        p.fill('#playerForm [name=number]', str(n))
+        p.click('#playerForm [type=submit]')
+        p.wait_for_selector('#playerForm', state='detached')
 
     def test_board_profile_date_team_and_photo(self):
         p = self.page
-        p.click('[href="#player/one"]')
-        self.number('a', 14, '2026-08-01')
-        p.wait_for_selector('#numberForm', state='detached')
+        self.set_number('one', 14)
+        self.assertIn('№ 14', p.inner_text('#playerProfile'))
         image = p.locator('.profile-top').screenshot()
         p.click('[data-player-action=edit]')
         p.set_input_files('[name=portrait]', {'name':'test.png','mimeType':'image/png','buffer':image})
@@ -44,37 +43,32 @@ class Players(BrowserCase):
         p.check('#tSettings [name=photos]')
         p.click('#tSettings .btn.p')
         p.wait_for_selector('#tSettings', state='detached')
-        for team, day, expected in [('north','2026-08-01','14'), ('south','2026-08-01','–'),
-                                    ('north','2026-07-31','–'), ('north','2026-08-01','14')]:
+        for team, day in [('north','2026-08-01'), ('south','2026-08-01'), ('north','2026-07-31')]:
             p.click('[data-tactic=context]')
             p.select_option('#tContext [name=team]',team)
             p.fill('#tContext [name=day]',day)
             p.click('#tContext .btn.p')
             p.wait_for_selector('#tContext', state='detached')
-            self.assertEqual(p.text_content('.t-token.own b'), expected)
+            self.assertEqual(p.text_content('.t-token.own b'), '14')
         p.reload()
         p.wait_for_selector('.t-token.own img')
         self.assertEqual(p.text_content('.t-token.own b'), '14')
         self.assertTrue(p.evaluate('!!normState(cl(S))'))
 
-    def test_numbers_and_history(self):
+    def test_number_applies_everywhere_and_history(self):
         p = self.page
+        self.set_number('one', 8)
+        self.assertEqual(p.evaluate("Players.numberAt(S.players[0],'south','2027-01-01')"), 8)
+        p.evaluate("""() => {const pl=S.players.find(x=>x.id==='one');const base={planId:'a',seasonId:'season-a',
+            teamId:'north',team:'Север',season:'Осень — весна',number:8};
+            pl.numbers=[{...base,id:'old1',from:'2026-08-01',to:'2026-12-31'},
+              {...base,id:'old2',from:'2027-01-01',to:'2027-01-31'}];}""")
+        p.evaluate("location.hash='club'")
+        p.wait_for_selector('#players')
         p.click('[href="#player/one"]')
-        self.number('a', 8, '2026-08-01')
         p.wait_for_selector('.number-line')
-        self.number('a', 10, '2027-01-01', True)
-        p.wait_for_selector('.number-line:nth-of-type(3)')
-        self.number('b', 8, '2027-02-01', True)
-        p.wait_for_selector('#numberForm', state='detached')
-        self.number('c', 8, '2027-08-01')
-        p.wait_for_selector('#numberForm', state='detached')
-        self.reload()
-        rows = self.state()['players'][0]['numbers']
-        self.assertEqual([(n['seasonId'], n['number'], n['to']) for n in rows],
-                         [('season-a', 8, '2026-12-31'), ('season-a', 10, '2027-01-31'),
-                          ('season-b', 8, '2027-06-30'), ('season-c', 8, '2028-06-30')])
-        self.assertEqual(p.evaluate("Players.numberAt(S.players[0],'north','2027-01-01')"), 10)
-        self.assertIsNone(p.evaluate("Players.numberAt(S.players[0],'north','2027-02-01')"))
+        self.assertEqual(p.locator('[data-player-action=change]').count(), 0)
+        self.assertEqual(p.locator('[data-player-action=correct]').count(), 0)
         p.evaluate("location.hash='matches/game'")
         p.click('[data-game=squad]')
         self.assertIn('№ 8', p.inner_text('.game-roster'))
@@ -83,31 +77,34 @@ class Players(BrowserCase):
         p.evaluate("S.players=[]")
         self.upload(snapshot)
         self.confirm()
-        self.assertEqual(self.state()['players'][0]['numbers'], rows)
+        self.assertEqual(self.state()['players'][0]['number'], 8)
         self.assertTrue(p.evaluate("()=>{const bad=cl(S);bad.players[0].numbers[0].to='2027-01-01';return normState(bad)===null}"))
 
-    def test_duplicate_number_dates_and_teams(self):
+    def test_number_validation(self):
         p = self.page
         p.click('[href="#player/one"]')
-        self.number('a', 9, '2026-08-01')
-        p.wait_for_selector('.number-line')
-        p.click('[data-player-action=correct]')
-        p.fill('#numberForm [name=to]', '2026-12-31')
-        p.click('#numberForm [type=submit]')
-        p.wait_for_selector('#numberForm', state='detached')
-        p.click('.player-back a')
-        p.click('[href="#player/two"]')
-        self.number('a', 9, '2026-12-31')
-        self.assertIn('уже занят', p.inner_text('#numberForm [role=alert]'))
-        p.fill('#numberForm [name=from]', '2027-01-01')
-        p.click('#numberForm [type=submit]')
-        p.wait_for_selector('.number-line')
-        self.number('b', 9, '2026-08-01')
-        p.wait_for_selector('#numberForm', state='detached')
-        self.assertEqual(len(self.state()['players'][1]['numbers']), 2)
-        p.click('.player-back a')
-        p.select_option('#playerSeason','b')
+        p.click('[data-player-action=edit]')
+        p.evaluate("$('#playerForm [name=number]').removeAttribute('min');$('#playerForm [name=number]').removeAttribute('max')")
+        p.fill('#playerForm [name=number]', '100')
+        p.click('#playerForm [type=submit]')
+        self.assertIn('Проверьте поля', p.inner_text('#playerForm [role=alert]'))
+        self.assertIsNone(self.state()['players'][0].get('number'))
+        p.fill('#playerForm [name=number]', '15')
+        p.click('#playerForm [type=submit]')
+        p.wait_for_selector('#playerForm', state='detached')
+        self.assertEqual(self.state()['players'][0]['number'], 15)
+
+    def test_search_and_plan_filter(self):
+        p = self.page
+        self.set_number('one', 8)
+        p.evaluate("location.hash='club'")
+        p.fill('#playerQuery','8')
         self.assertEqual(p.locator('.player-line a').count(), 1)
+        p.fill('#playerQuery','Игрок Б')
+        self.assertEqual(p.locator('.player-line a').count(), 1)
+        p.fill('#playerQuery','')
+        p.select_option('#playerSeason','b')
+        self.assertEqual(p.locator('.player-line a').count(), 2)
 
     def test_profile_from_training_and_mobile(self):
         p = self.page
