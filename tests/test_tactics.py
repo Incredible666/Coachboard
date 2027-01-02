@@ -190,6 +190,46 @@ class TacticalBoard(BrowserCase):
         self.assertIsNone(self.data()['active'])
         self.assertEqual(len(self.data()['saved']), 1)
 
+    def test_labels_empty_template_and_library_groups(self):
+        self.board()
+        p = self.page
+        self.pick("corner", "play")
+        name = self.state()["players"][0]["name"]
+        self.act("save")
+        p.fill("#tSave input", "Стандарт атаки")
+        p.select_option("#tSavePhase", "Атака")
+        p.select_option("#tSaveExec", value=name)
+        p.click('#tSave .btn.p')
+        p.wait_for_selector('#tSave', state="detached")
+        self.act("empty")
+        self.assertEqual(p.inner_text("#tCount"), "0 / 11")
+        self.act("save")
+        p.fill("#tSave input", "Пустой шаблон")
+        p.select_option("#tSavePhase", "Оборона")
+        p.select_option("#tSaveExec", index=0)
+        p.click('#tSave [value="copy"]')
+        p.wait_for_selector('#tSave', state="detached")
+        saved = self.data()["saved"]
+        self.assertEqual([s.get("phase") for s in saved], ["Оборона", "Атака"])
+        self.assertNotIn("executor", saved[0])
+        self.assertEqual(saved[1]["executor"], name)
+        self.assertTrue(p.evaluate('!!normState(cl(S))'))
+        self.act("library")
+        text = p.locator(".mo").inner_text()
+        self.assertIn("Оборона", text)
+        self.assertIn("Атака", text)
+        self.assertNotIn("Без метки", text)
+        self.assertIn("Исполнитель: " + name, text)
+        self.assertEqual(p.locator('[data-open-board]').count(), 2)
+
+    def test_invalid_saved_labels(self):
+        self.board()
+        self.store('Первая')
+        p = self.page
+        for change in ('t.saved[0].phase="Атака "', 't.saved[0].phase=42', 't.saved[0].executor=99'):
+            self.assertTrue(p.evaluate("()=>{const data=cl(S), t=data.club.tactics;" +
+                                       change + ";return normState(data)===null}"))
+
     def test_invalid_snapshots_and_old_clubs(self):
         p = self.page
         self.assertTrue(p.evaluate('!!normState(cl(S))'))

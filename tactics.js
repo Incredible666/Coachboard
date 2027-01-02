@@ -95,7 +95,9 @@ const Tactics=(()=>{
   }
   function valid(data){
     return data===undefined || (isRecord(data) && validDraft(data.draft) &&
-      validCollection(data.saved,s=>typeof s.name==="string" && validDraft(s.board)) &&
+      validCollection(data.saved,s=>typeof s.name==="string" && validDraft(s.board) &&
+        (s.phase===undefined || ["Атака","Оборона"].includes(s.phase)) &&
+        (s.executor===undefined || typeof s.executor==="string" && s.executor.length<=90)) &&
       (data.active===null || data.saved.some(s=>s.id===data.active)));
   }
   const book=()=>S.club.tactics;
@@ -140,7 +142,7 @@ const Tactics=(()=>{
     selected=drawing=null;
     if(!book())S.club.tactics={draft:initial(),saved:[],active:null};
     return '<section id="tactics" style="'+kit(draft())+'"><div class="t-bar">'+tabs(true)+
-      '<div class="t-actions">'+button("library","Мои схемы","folder","btn")+button("save","Сохранить","check","btn p")+'</div></div>'+
+      '<div class="t-actions">'+button("library","Мои схемы","folder","btn")+button("save","Сохранить","check","btn p")+button("empty","Пустой шаблон","pitch","btn")+'</div></div>'+
       '<div class="t-layout"><div class="t-main"><div class="t-tools" id="tTools">'+tools()+'</div>'+
       '<div id="tField" aria-label="Футбольное поле">'+pitch()+tokens()+'</div>'+
       '<div id="tInfo">'+info()+'</div></div>'+
@@ -402,24 +404,35 @@ const Tactics=(()=>{
   }
   function library(){
     const list=book().saved;
+    const forms=list.filter(s=>!plays[s.board.kind]);
+    const standards=list.filter(s=>!!plays[s.board.kind]);
+    const row=s=>'<div class="t-entry"><button data-open-board="'+s.id+'"><strong>'+es(s.name)+'</strong><small>'+
+      title(s.board.kind)+' · Игроков '+count(s.board)+' · Соперников '+s.board.rivals.length+
+      (s.executor?' · Исполнитель: '+es(s.executor):'')+'</small></button>'+
+      '<button class="ib dg" data-delete-board="'+s.id+'" aria-label="Удалить '+es(s.name)+'">'+ic("trash")+'</button></div>';
     modal('<div class="t-bar"><h3>Мои схемы</h3>'+closeButton()+'</div>'+
       (list.length?'<p class="ms">Открытие схемы заменит текущий черновик.</p>':
         '<p class="ms">Сохраните расстановку или стандарт, чтобы открыть их здесь.</p>')+
-      [false,true].map(play=>{
-        const items=list.filter(s=>!!plays[s.board.kind]===play);
+      (forms.length?'<h4>Расстановки</h4>'+forms.map(row).join(""):"")+
+      [["Атака","Атака"],["Оборона","Оборона"],["Без метки",""]].map(([label,phase])=>{
+        const items=standards.filter(s=>(s.phase||"")===phase);
         if(!items.length)return "";
-        return '<h4>'+(play?"Стандарты":"Расстановки")+'</h4>'+items.map(s=>
-          '<div class="t-entry"><button data-open-board="'+s.id+'"><strong>'+es(s.name)+'</strong><small>'+
-          title(s.board.kind)+' · Игроков '+count(s.board)+' · Соперников '+s.board.rivals.length+'</small></button>'+
-          '<button class="ib dg" data-delete-board="'+s.id+'" aria-label="Удалить '+es(s.name)+'">'+ic("trash")+'</button></div>').join("");
+        return '<h4>'+label+'</h4>'+items.map(row).join("");
       }).join(""));
   }
   function saveDialog(){
     const s=active();
     modal('<form id="tSave"><div class="t-bar"><h3>Сохранить схему</h3>'+closeButton()+'</div>'+
       '<label>Название<input class="in" required maxlength="90" value="'+es(s?.name || title(draft().kind))+'"></label>'+
+      '<label>Фаза<select id="tSavePhase"><option value="">—</option><option>Атака</option><option>Оборона</option></select></label>'+
+      '<label>Исполнитель<select id="tSaveExec"><option value="">—</option>'+
+      S.players.map(p=>'<option>'+es(p.name)+'</option>').join("")+'</select></label>'+
       '<div class="ma"><button type="submit" class="btn p">'+(s?"Обновить":"Сохранить")+'</button>'+
       (s?'<button type="submit" value="copy" class="btn">Сохранить как новую</button>':"")+'</div></form>');
+    const phase=s?.phase||"",exec=s?.executor||"";
+    const ph=$("#tSavePhase"),ex=$("#tSaveExec");
+    if([...ph.options].some(o=>o.value===es(phase)))ph.value=es(phase);
+    if([...ex.options].some(o=>o.value===es(exec)))ex.value=es(exec);
     $("#tSave input").select();
   }
   document.addEventListener("submit",async e=>{
@@ -429,7 +442,10 @@ const Tactics=(()=>{
     if(!name)return toast("Введите название схемы","err");
     const b=book(),current=e.submitter?.value==="copy"?null:active();
     const item={id:current?.id || uid(),name,board:cl(b.draft)};
-    if(current)Object.assign(current,item);
+    const phase=$("#tSavePhase")?.value||"",executor=$("#tSaveExec")?.value.trim()||"";
+    if(phase)item.phase=phase;else delete item.phase;
+    if(executor)item.executor=executor;else delete item.executor;
+    if(current){Object.assign(current,item);if(!phase)delete current.phase;if(!executor)delete current.executor;}
     else b.saved.unshift(item);
     b.active=item.id;
     mclose();
@@ -512,6 +528,13 @@ const Tactics=(()=>{
       case "formation":return choose(false);
       case "play":return choose(true);
       case "save":return saveDialog();
+      case "empty":
+        d.spots=d.spots.map(s=>({...s,player:undefined}));
+        delete d.frames;
+        d.arrows=[];
+        selected=null;
+        mclose();
+        return refresh();
       case "library":return library();
       case "rival":return addRival();
       case "remove":return remove();
